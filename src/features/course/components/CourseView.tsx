@@ -155,8 +155,8 @@ export function CourseView({
   const legMinutes = draft.places.slice(1).map((p, i) => walkMinutes(draft.places[i].coords, p.coords));
   const preview = previewAmount(draft);
   const canSave = draft.title.trim().length > 0 && count >= MIN_STOPS && count <= MAX_STOPS;
-  const pivot =
-    picker === null ? null : picker === 'add' ? draft.places[count - 1]?.coords : draft.places[picker]?.coords;
+  const pivotPlace = picker === null ? null : picker === 'add' ? draft.places[count - 1] : draft.places[picker];
+  const pivot = pivotPlace?.coords;
 
   return (
     <Screen edges={[]}>
@@ -207,6 +207,7 @@ export function CourseView({
         <NearbyPicker
           title={picker === 'add' ? '마지막 장소 근처에서 추가' : `${picker + 1}번째 장소 바꾸기`}
           pivot={pivot}
+          pivotAddress={pivotPlace?.address}
           excludeNames={draft.places.map((p) => p.name)}
           onClose={() => setPicker(null)}
           onPick={(stop) => {

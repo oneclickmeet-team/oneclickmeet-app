@@ -50,3 +50,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 }));
 
 export const isMockMode = () => useSettingsStore.getState().useMock;
+
+/** 화면용: mock 모드인지. 실서버에 없는 기능을 숨길 때 쓴다. */
+export const useIsMock = () => useSettingsStore((s) => s.useMock);

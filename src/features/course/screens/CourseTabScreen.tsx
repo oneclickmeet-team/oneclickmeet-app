@@ -65,10 +65,12 @@ function OurCourses({ couple, tabs }: { couple: Couple; tabs: ReactNode }) {
           onPress={() => router.push(`/couples/${couple.id}/courses/${item.sharedId}`)}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
         >
-          <Text style={styles.sub}>{item.sharedByMe ? '내가 공유' : `${name}가 공유`}</Text>
+          {item.sharedByMe !== null ? (
+            <Text style={styles.sub}>{item.sharedByMe ? '내가 공유' : `${name}가 공유`}</Text>
+          ) : null}
           <Text style={styles.title}>{item.course.title}</Text>
           <Text style={styles.sub}>
-            {item.course.places.length}곳 · {amountText(item.course.amount)}
+            {item.placeCount}곳{item.course.places.length > 0 ? ` · ${amountText(item.course.amount)}` : ''}
           </Text>
         </Pressable>
       )}
@@ -120,7 +122,7 @@ function MyCourses({ tabs }: { tabs: ReactNode }) {
           >
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.sub}>
-              {item.placeCount}곳 · {amountText(item.amount)}
+              {item.placeCount}곳{item.amount ? ` · ${amountText(item.amount)}` : ''}
             </Text>
           </Pressable>
         )}

@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { CourseCreateRequest, CourseEditRequest, RecommendationRequest } from '@/types/api';
 import type { CourseId } from '@/types/ids';
+import type { Course, PageParam } from '@/types/model';
 
 import { courseApi } from '../api/courseApi';
 
@@ -30,9 +31,9 @@ export function useCreateCourse() {
 export function useCourseList(query?: string) {
   return useInfiniteQuery({
     queryKey: courseKeys.list(query),
-    queryFn: ({ pageParam }) => courseApi.list({ page: pageParam, query: query || undefined }),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    queryFn: ({ pageParam }) => courseApi.list(query || undefined, pageParam),
+    initialPageParam: null as PageParam,
+    getNextPageParam: (last) => (last.hasNext ? last.next : undefined),
   });
 }
 
@@ -47,7 +48,8 @@ export function useCourse(id: CourseId | null) {
 export function useUpdateCourse(id: CourseId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (req: CourseEditRequest) => courseApi.update(id, req),
+    mutationFn: (req: CourseEditRequest) =>
+      courseApi.update(id, req, queryClient.getQueryData<Course>(courseKeys.detail(id))),
     onSuccess: (course) => {
       queryClient.setQueryData(courseKeys.detail(id), course);
       // 공유 중인 코스면 공동 코스와 활동 기록에도 반영된다.

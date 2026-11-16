@@ -1,15 +1,14 @@
-// 코스 추천·저장·편집 API (TRD R01, T01~T05)
-import { apiRequest } from '@/lib/apiClient';
+// 코스 추천·저장·편집 API. mock은 TRD(R01, T01~T05), 실서버는 src/server/courses.ts.
+import { mockPage, toPage } from '@/features/place/api/placeApi';
 import { mockCourses } from '@/mocks/courses';
+import { srvCourses } from '@/server/courses';
 import { isMockMode } from '@/stores/settingsStore';
 import type {
   AmountSummary,
   CourseCreateRequest,
   CourseEditRequest,
-  CourseListParams,
   CourseResponse,
   CourseSummary,
-  PageResponse,
   RecommendationRequest,
   RecommendationResponse,
   WalkingLeg,
@@ -20,6 +19,7 @@ import type {
   Course,
   CourseSummaryModel,
   Page,
+  PageParam,
   Recommendation,
 } from '@/types/model';
 
@@ -94,49 +94,40 @@ function toSummary(res: CourseSummary): CourseSummaryModel {
 export const courseApi = {
   // R01: 결과는 저장되지 않는다. 고른 코스는 T02로 저장한다.
   async recommend(req: RecommendationRequest): Promise<Recommendation> {
-    const res = isMockMode()
-      ? await mockCourses.recommend(req)
-      : await apiRequest<RecommendationResponse>('/course-recommendations', {
-          method: 'POST',
-          body: req,
-          timeoutMs: 30_000,
-        });
-    return toRecommendation(res);
+    if (!isMockMode()) return srvCourses.recommend(req);
+    return toRecommendation(await mockCourses.recommend(req));
   },
 
   // T02
   async create(req: CourseCreateRequest): Promise<Course> {
-    const res = isMockMode()
-      ? await mockCourses.create(req)
-      : await apiRequest<CourseResponse>('/courses', { method: 'POST', body: req });
-    return toCourse(res);
+    if (!isMockMode()) return srvCourses.create(req);
+    return toCourse(await mockCourses.create(req));
   },
 
   // T01
-  async list(params: CourseListParams): Promise<Page<CourseSummaryModel>> {
-    const res = isMockMode()
-      ? await mockCourses.list(params)
-      : await apiRequest<PageResponse<CourseSummary>>('/courses', { query: { ...params } });
-    return { items: res.items.map(toSummary), page: res.page, hasNext: res.hasNext };
+  async list(query: string | undefined, cursor: PageParam = null): Promise<Page<CourseSummaryModel>> {
+    if (!isMockMode()) return srvCourses.list(query, cursor);
+    return toPage(await mockCourses.list({ page: mockPage(cursor), query }), toSummary);
   },
 
   // T03
   async get(id: CourseId): Promise<Course> {
-    const res = isMockMode() ? await mockCourses.get(id) : await apiRequest<CourseResponse>(`/courses/${id}`);
-    return toCourse(res);
+    if (!isMockMode()) return srvCourses.get(id);
+    return toCourse(await mockCourses.get(id));
   },
 
-  // T04: 변경분만 operations로 보낸다
-  async update(id: CourseId, req: CourseEditRequest): Promise<Course> {
-    const res = isMockMode()
-      ? await mockCourses.update(id, req)
-      : await apiRequest<CourseResponse>(`/courses/${id}`, { method: 'PATCH', body: req });
-    return toCourse(res);
+  // T04: mock은 변경분(operations)만, 실서버는 적용한 최종 상태를 통째로(PUT) 보낸다.
+  async update(id: CourseId, req: CourseEditRequest, current: Course | undefined): Promise<Course> {
+    if (!isMockMode()) {
+      if (!current) throw new Error('코스를 다시 불러온 뒤 저장해 주세요.');
+      return srvCourses.update(id, current, req.operations);
+    }
+    return toCourse(await mockCourses.update(id, req));
   },
 
   // T05
   async remove(id: CourseId): Promise<void> {
-    if (isMockMode()) return mockCourses.remove(id);
-    await apiRequest<void>(`/courses/${id}`, { method: 'DELETE' });
+    if (!isMockMode()) return srvCourses.remove(id);
+    return mockCourses.remove(id);
   },
 };

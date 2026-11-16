@@ -577,6 +577,10 @@ export const mockPartner = {
       sourceUrl: null,
       sharedPlaceId: null,
       sourceSharedPlaceId: null,
+      tags: [
+        { label: '디저트가 맛있어요', mentionCount: 9 },
+        { label: '사진이 잘나와요', mentionCount: 5 },
+      ],
       createdAt: now,
       updatedAt: now,
       categoryCode: 'CAFE' as const,

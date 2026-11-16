@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { DemoBadge } from '@/components/DemoBadge';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { SegmentTabs } from '@/components/SegmentTabs';
+import { useIsMock } from '@/stores/settingsStore';
 import { TextField } from '@/components/TextField';
 import { GraceBanner } from '@/features/couple/components/GraceBanner';
 import { useCurrentCouple, useSharedPlaces } from '@/features/couple/hooks/useCouple';
@@ -23,9 +24,11 @@ type Tab = 'mine' | 'ours';
 export function StorageScreen() {
   const { couple } = useCurrentCouple();
   const [tab, setTab] = useState<Tab>('mine');
-  const showOurs = couple !== null && tab === 'ours';
+  // 실서버에는 공동 장소(장소 공유)가 아직 없어서 "우리" 탭을 숨긴다.
+  const isMock = useIsMock();
+  const showOurs = isMock && couple !== null && tab === 'ours';
 
-  const tabs = couple ? (
+  const tabs = couple && isMock ? (
     <SegmentTabs<Tab>
       value={tab}
       onChange={setTab}

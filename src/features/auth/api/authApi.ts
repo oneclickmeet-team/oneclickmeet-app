@@ -1,53 +1,46 @@
-// 인증·회원 API (TRD A01, A02, A04, A05, M01, M02)
+// 인증·회원 API. mock은 TRD(A01, A02, A05, M01, M02), 실서버는 src/server/members.ts.
 // mock/실서버 전환은 이 파일 안에서만 일어난다.
-import { apiRequest } from '@/lib/apiClient';
 import { mockAuth } from '@/mocks/auth';
+import { srvMembers } from '@/server/members';
 import { isMockMode } from '@/stores/settingsStore';
-import type {
-  LoginRequest,
-  MemberResponse,
-  SignupRequest,
-  TokenResponse,
-  UpdateMemberRequest,
-} from '@/types/api';
+import type { LoginRequest, SignupRequest, UpdateMemberRequest } from '@/types/api';
 import type { Member, Session } from '@/types/model';
 
 import { toMember, toSession } from './convert';
 
 export const authApi = {
-  // A01
+  // A01: 실서버에는 아직 이메일 가입이 없다.
   async signup(req: SignupRequest): Promise<Member> {
-    const res = isMockMode()
-      ? await mockAuth.signup(req)
-      : await apiRequest<MemberResponse>('/auth/signups', { method: 'POST', body: req, auth: false });
-    return toMember(res);
+    if (!isMockMode()) return (await srvMembers.emailLogin()).member;
+    return toMember(await mockAuth.signup(req));
   },
 
-  // A02
+  // A02: 실서버에는 아직 이메일 로그인이 없다.
   async login(req: LoginRequest): Promise<Session> {
-    const res = isMockMode()
-      ? await mockAuth.login(req)
-      : await apiRequest<TokenResponse>('/auth/tokens', { method: 'POST', body: req, auth: false });
-    return toSession(res);
+    if (!isMockMode()) return srvMembers.emailLogin();
+    return toSession(await mockAuth.login(req));
+  },
+
+  /** 실서버 개발용: 접근 토큰으로 로그인 */
+  async tokenLogin(accessToken: string, refreshToken: string): Promise<Session> {
+    return srvMembers.tokenLogin(accessToken.trim(), refreshToken.trim());
   },
 
   // A05
   async logout(refreshToken: string): Promise<void> {
-    if (isMockMode()) return mockAuth.logout({ refreshToken });
-    await apiRequest<void>('/auth/logouts', { method: 'POST', body: { refreshToken } });
+    if (!isMockMode()) return srvMembers.logout(refreshToken);
+    return mockAuth.logout({ refreshToken });
   },
 
   // M01
   async me(): Promise<Member> {
-    const res = isMockMode() ? await mockAuth.me() : await apiRequest<MemberResponse>('/members/me');
-    return toMember(res);
+    if (!isMockMode()) return srvMembers.me();
+    return toMember(await mockAuth.me());
   },
 
-  // M02
+  // M02: 서버는 nickname 1~30자
   async updateMe(req: UpdateMemberRequest): Promise<Member> {
-    const res = isMockMode()
-      ? await mockAuth.updateMe(req)
-      : await apiRequest<MemberResponse>('/members/me', { method: 'PATCH', body: req });
-    return toMember(res);
+    if (!isMockMode()) return srvMembers.updateMe(req.displayName);
+    return toMember(await mockAuth.updateMe(req));
   },
 };

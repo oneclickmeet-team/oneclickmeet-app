@@ -1,13 +1,16 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ErrorBanner } from '@/components/ErrorBanner';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
+import { authApi } from '@/features/auth/api/authApi';
 import { mockPartner } from '@/mocks/couples';
 import { resetDb } from '@/mocks/db';
 import { partnerCommentOnLatest } from '@/mocks/notes';
+import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 
@@ -20,6 +23,18 @@ export function DevSettingsScreen() {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult>(null);
   const queryClient = useQueryClient();
+  const status = useAuthStore((s) => s.status);
+  const setSession = useAuthStore((s) => s.setSession);
+  const [token, setToken] = useState('');
+  const [refresh, setRefresh] = useState('');
+  const tokenLogin = useMutation({
+    mutationFn: () => authApi.tokenLogin(token, refresh),
+    onSuccess: (session) => {
+      setSession(session);
+      setToken('');
+      setRefresh('');
+    },
+  });
 
   const confirmReset = () =>
     Alert.alert('mock 데이터 초기화', '가짜 서버에 저장한 장소와 가입한 계정을 모두 지울까요? 데모 계정만 남아요.', [
@@ -98,6 +113,30 @@ export function DevSettingsScreen() {
           <Button title="상대가 최근 공동 기록에 첨언" variant="secondary" onPress={() => runPartner(partnerCommentOnLatest)} />
           <Button title="연결 해제 유예 바로 끝내기" variant="text" onPress={() => runPartner(mockPartner.expireGrace)} />
           {partnerMsg ? <Text style={styles.result} selectable>{partnerMsg}</Text> : null}
+        </View>
+      ) : null}
+
+      {!useMock && status !== 'signedIn' ? (
+        <View style={styles.card}>
+          <Text style={styles.title}>토큰으로 로그인 (개발용)</Text>
+          <Text style={styles.desc}>
+            서버에 이메일 로그인이 들어오기 전까지 쓰는 임시 방법이에요. 서버 팀이 발급한 접근 토큰을 붙여 넣어요.
+          </Text>
+          <TextField label="접근 토큰" value={token} onChangeText={setToken} autoCapitalize="none" autoCorrect={false} />
+          <TextField
+            label="갱신 토큰 (선택)"
+            value={refresh}
+            onChangeText={setRefresh}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <ErrorBanner error={tokenLogin.error} />
+          <Button
+            title="이 토큰으로 로그인"
+            disabled={!token.trim()}
+            loading={tokenLogin.isPending}
+            onPress={() => tokenLogin.mutate()}
+          />
         </View>
       ) : null}
 

@@ -14,6 +14,7 @@ import {
   useRecognizeImage,
   useRecognizeLink,
 } from '@/features/place/hooks/usePlaces';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { Candidate } from '@/types/model';
 
@@ -31,6 +32,7 @@ const KIND_LABEL: Record<SharedContent['kind'], string> = {
 // 공유 → 후보 확인 → 저장(P06). 인식만으로는 저장하지 않는다(TRD 6.2).
 export function ShareReceiveScreen() {
   const router = useRouter();
+  const isMock = useIsMock();
   const { shareIntent, resetShareIntent } = useShareIntentContext();
   const content = useMemo(() => parseSharedContent(shareIntent), [shareIntent]);
 
@@ -115,7 +117,7 @@ export function ShareReceiveScreen() {
         <SharedPreview content={content} />
       </View>
 
-      {content.kind === 'naverMap' ? (
+      {content.kind === 'naverMap' && isMock ? (
         <View style={styles.card}>
           <Text style={styles.label}>공유된 정보 그대로 저장</Text>
           <Text style={styles.note}>위치 정보 없이 저장돼요. 코스 추천에 쓰려면 아래 후보에서 고르세요.</Text>
@@ -132,6 +134,9 @@ export function ShareReceiveScreen() {
                 sourceUrl: content.url,
                 categoryLabel: null,
                 openingHours: null,
+                tags: [],
+                server: null,
+                matchType: null,
               })
             }
           />

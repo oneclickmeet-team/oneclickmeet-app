@@ -1,6 +1,7 @@
-// 비공개 메모(N01~N05)와 공동 첨언(N06~N09) API
-import { apiRequest } from '@/lib/apiClient';
+// 비공개 메모와 공동 첨언 API. mock은 TRD(N01~N09), 실서버는 src/server/notes.ts.
+import { mockPage } from '@/features/place/api/placeApi';
 import { mockComments, mockMemos } from '@/mocks/notes';
+import { srvComments, srvMemos } from '@/server/notes';
 import { useAuthStore } from '@/stores/authStore';
 import { isMockMode } from '@/stores/settingsStore';
 import type {
@@ -11,7 +12,7 @@ import type {
   PageResponse,
 } from '@/types/api';
 import type { CoupleId } from '@/types/ids';
-import type { Comment, Memo, Page } from '@/types/model';
+import type { Comment, Memo, Page, PageParam } from '@/types/model';
 
 function toMemo(res: MemoResponse): Memo {
   return { id: res.memoId, content: res.content, createdAt: res.createdAt, updatedAt: res.updatedAt };
@@ -30,71 +31,52 @@ function toComment(res: CommentResponse): Comment {
 
 const toPage = <A, B>(res: PageResponse<A>, map: (a: A) => B): Page<B> => ({
   items: res.items.map(map),
-  page: res.page,
   hasNext: res.hasNext,
+  next: res.hasNext ? String(res.page + 1) : null,
 });
 
 export const memoApi = {
   // N01
-  async list(targetType: MemoTargetType, targetId: number, page = 0): Promise<Page<Memo>> {
-    const res = isMockMode()
-      ? await mockMemos.list(targetType, targetId, page)
-      : await apiRequest<PageResponse<MemoResponse>>('/private-memos', { query: { targetType, targetId, page } });
-    return toPage(res, toMemo);
+  async list(targetType: MemoTargetType, targetId: number, cursor: PageParam = null): Promise<Page<Memo>> {
+    if (!isMockMode()) return srvMemos.list(targetType, targetId);
+    return toPage(await mockMemos.list(targetType, targetId, mockPage(cursor)), toMemo);
   },
   // N02
   async create(targetType: MemoTargetType, targetId: number, content: string): Promise<Memo> {
-    const body = { targetType, targetId, content };
-    const res = isMockMode()
-      ? await mockMemos.create(body)
-      : await apiRequest<MemoResponse>('/private-memos', { method: 'POST', body });
-    return toMemo(res);
+    if (!isMockMode()) return srvMemos.create(targetType, targetId, content);
+    return toMemo(await mockMemos.create({ targetType, targetId, content }));
   },
   // N04
   async update(memoId: number, content: string): Promise<Memo> {
-    const res = isMockMode()
-      ? await mockMemos.update(memoId, content)
-      : await apiRequest<MemoResponse>(`/private-memos/${memoId}`, { method: 'PATCH', body: { content } });
-    return toMemo(res);
+    if (!isMockMode()) return srvMemos.update(memoId, content);
+    return toMemo(await mockMemos.update(memoId, content));
   },
   // N05
   async remove(memoId: number): Promise<void> {
-    if (isMockMode()) return mockMemos.remove(memoId);
-    await apiRequest<void>(`/private-memos/${memoId}`, { method: 'DELETE' });
+    if (!isMockMode()) return srvMemos.remove(memoId);
+    return mockMemos.remove(memoId);
   },
 };
 
 export const commentApi = {
   // N06
-  async list(coupleId: CoupleId, targetType: CommentTargetType, targetId: number, page = 0): Promise<Page<Comment>> {
-    const res = isMockMode()
-      ? await mockComments.list(coupleId, targetType, targetId, page)
-      : await apiRequest<PageResponse<CommentResponse>>(`/couples/${coupleId}/comments`, {
-          query: { targetType, targetId, page },
-        });
-    return toPage(res, toComment);
+  async list(coupleId: CoupleId, targetType: CommentTargetType, targetId: number, cursor: PageParam = null): Promise<Page<Comment>> {
+    if (!isMockMode()) return srvComments.list(targetType, targetId);
+    return toPage(await mockComments.list(coupleId, targetType, targetId, mockPage(cursor)), toComment);
   },
   // N07
   async create(coupleId: CoupleId, targetType: CommentTargetType, targetId: number, content: string): Promise<Comment> {
-    const body = { targetType, targetId, content };
-    const res = isMockMode()
-      ? await mockComments.create(coupleId, body)
-      : await apiRequest<CommentResponse>(`/couples/${coupleId}/comments`, { method: 'POST', body });
-    return toComment(res);
+    if (!isMockMode()) return srvComments.create(targetType, targetId, content);
+    return toComment(await mockComments.create(coupleId, { targetType, targetId, content }));
   },
   // N08
   async update(coupleId: CoupleId, commentId: number, content: string): Promise<Comment> {
-    const res = isMockMode()
-      ? await mockComments.update(coupleId, commentId, content)
-      : await apiRequest<CommentResponse>(`/couples/${coupleId}/comments/${commentId}`, {
-          method: 'PATCH',
-          body: { content },
-        });
-    return toComment(res);
+    if (!isMockMode()) return srvComments.update(commentId, content);
+    return toComment(await mockComments.update(coupleId, commentId, content));
   },
   // N09
   async remove(coupleId: CoupleId, commentId: number): Promise<void> {
-    if (isMockMode()) return mockComments.remove(coupleId, commentId);
-    await apiRequest<void>(`/couples/${coupleId}/comments/${commentId}`, { method: 'DELETE' });
+    if (!isMockMode()) return srvComments.remove(commentId);
+    return mockComments.remove(coupleId, commentId);
   },
 };

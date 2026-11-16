@@ -6,16 +6,45 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly reason?: string | null;
   readonly fieldErrors: { field: string; message: string }[];
+  /** 실제 서버가 준 안내 문구(한국어). 동작은 code로 나누고, 문구는 화면에만 쓴다. */
+  readonly serverMessage: string | null;
 
-  constructor(problem: ProblemDetail) {
+  constructor(problem: ProblemDetail & { serverMessage?: string | null }) {
     super(problem.detail ?? problem.title ?? `HTTP ${problem.status}`);
     this.name = 'ApiError';
     this.status = problem.status;
     this.code = problem.code;
     this.reason = problem.reason;
     this.fieldErrors = problem.errors ?? [];
+    this.serverMessage = problem.serverMessage ?? null;
   }
 }
+
+// 실제 서버에 아직 없는 기능을 실서버 모드에서 부르면 난다. 화면에서 미리 숨기는 게 원칙이다.
+export class UnsupportedError extends Error {
+  constructor(message = '이 기능은 아직 서버에서 지원하지 않아요.') {
+    super(message);
+    this.name = 'UnsupportedError';
+  }
+}
+
+// 서버 오류 코드(error.code) → 앱의 reason. 앱 문구가 따로 있는 것만 적는다.
+export const SERVER_CODE_REASONS: Record<string, string> = {
+  'COMMON-0400': 'INVALID_INPUT',
+  'COMMON-0401': 'TOKEN_EXPIRED',
+  'MEMBER-0402': 'TOKEN_EXPIRED',
+  'PLACE-0404': 'RESOURCE_NOT_FOUND',
+  'COURSE-0404': 'RESOURCE_NOT_FOUND',
+  'MEMO-0404': 'RESOURCE_NOT_FOUND',
+  'COMMENT-0404': 'RESOURCE_NOT_FOUND',
+  'NOTIFICATION-0404': 'RESOURCE_NOT_FOUND',
+  'COMMENT-0403': 'AUTHOR_ONLY',
+  'PLACE-0502': 'PROVIDER_UNAVAILABLE',
+  'RECOMMENDATION-0502': 'PROVIDER_UNAVAILABLE',
+  'INVITATION-0404': 'INVALID_INVITATION',
+  'INVITATION-0410': 'INVALID_INVITATION',
+  'INVITATION-0409': 'INVITATION_USED',
+};
 
 // 서버까지 닿지 못한 오류 (와이파이, 주소 오류, 서버 꺼짐, 시간 초과)
 export class NetworkError extends Error {
@@ -65,9 +94,11 @@ export function toUserMessage(error: unknown): string {
   if (error instanceof NetworkError) {
     return `${error.message} 마이 탭 > 개발자 설정에서 서버 주소를 확인해 주세요.`;
   }
+  if (error instanceof UnsupportedError) return error.message;
   if (error instanceof ApiError) {
     if (error.reason && REASON_MESSAGES[error.reason]) return REASON_MESSAGES[error.reason];
     if (error.fieldErrors.length > 0) return error.fieldErrors[0].message;
+    if (error.serverMessage) return error.serverMessage;
     return STATUS_MESSAGES[error.status] ?? '문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
   }
   return '알 수 없는 오류가 났어요.';

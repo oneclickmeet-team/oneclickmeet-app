@@ -1,6 +1,8 @@
-// 장소 API (TRD P01~P09). mock/실서버 전환은 이 파일 안에서만 일어난다.
-import { apiRequest } from '@/lib/apiClient';
+// 장소 API. mock은 TRD(P01~P09), 실서버는 src/server/places.ts. 전환은 이 파일 안에서만 일어난다.
+import { UnsupportedError } from '@/lib/problem';
+import { REGIONS } from '@/lib/regions';
 import { mockPlaces } from '@/mocks/places';
+import { srvPlaces } from '@/server/places';
 import { isMockMode } from '@/stores/settingsStore';
 import type {
   CandidateSearchParams,
@@ -13,10 +15,10 @@ import type {
   RecognitionRequest,
   RecognitionResponse,
   Region,
-  RegionsResponse,
 } from '@/types/api';
 import type { PlaceId, SharedPlaceId } from '@/types/ids';
-import type { Candidate, Page, Place, Recognition } from '@/types/model';
+import type { Candidate, Page, PageParam, Place, Recognition } from '@/types/model';
+import type { SrvCandidate, SrvNearbyCategory } from '@/types/server';
 
 function coords(lat: number | null, lng: number | null) {
   return lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null;
@@ -30,6 +32,8 @@ export function toPlace(res: PlaceResponse): Place {
     coords: coords(res.latitude, res.longitude),
     sourceUrl: res.sourceUrl,
     sharedPlaceId: res.sharedPlaceId === null ? null : (res.sharedPlaceId as SharedPlaceId),
+    providerPlaceId: null,
+    tags: res.tags ?? [],
     createdAt: res.createdAt,
   };
 }
@@ -42,6 +46,9 @@ export function toCandidate(res: PlaceCandidate): Candidate {
     sourceUrl: res.sourceUrl,
     categoryLabel: res.categoryLabel,
     openingHours: res.openingHours,
+    tags: res.tags ?? [],
+    server: null,
+    matchType: null,
   };
 }
 
@@ -54,9 +61,12 @@ function toRecognition(res: RecognitionResponse): Recognition {
   };
 }
 
-function toPage<A, B>(res: PageResponse<A>, map: (a: A) => B): Page<B> {
-  return { items: res.items.map(map), page: res.page, hasNext: res.hasNext };
+export function toPage<A, B>(res: PageResponse<A>, map: (a: A) => B): Page<B> {
+  return { items: res.items.map(map), hasNext: res.hasNext, next: res.hasNext ? String(res.page + 1) : null };
 }
+
+/** mock은 쪽 번호를 쓴다. 다음 쪽 값(next)을 숫자로 되돌린다. */
+export const mockPage = (cursor: PageParam) => (cursor ? Number(cursor) : 0);
 
 /** 후보 또는 직접 입력을 P06 요청 본문으로 바꾼다. */
 export function toPlaceInput(c: {
@@ -64,88 +74,86 @@ export function toPlaceInput(c: {
   address: string | null;
   coords: { latitude: number; longitude: number } | null;
   sourceUrl: string | null;
-}): PlaceInput {
+  tags?: { label: string; mentionCount: number }[];
+  server?: SrvCandidate | null;
+}): PlaceInput & { server: SrvCandidate | null } {
   return {
     name: c.name,
     address: c.address,
     latitude: c.coords?.latitude ?? null,
     longitude: c.coords?.longitude ?? null,
     sourceUrl: c.sourceUrl,
+    // 서버는 인식 결과를 다시 알 수 없어서 앱이 보내야 저장된다. 비어 있으면 아예 안 보낸다.
+    ...(c.tags && c.tags.length > 0 ? { tags: c.tags.slice(0, 5) } : {}),
+    // 실서버 저장은 후보 원본을 그대로 다시 보낸다. mock은 이 값을 쓰지 않는다.
+    server: c.server ?? null,
   };
 }
 
 export const placeApi = {
-  // P01
+  // P01: 서버에는 지역 목록 API가 없다. 6곳을 앱이 들고 있는다.
   async regions(): Promise<Region[]> {
-    const res = isMockMode()
-      ? await mockPlaces.regions()
-      : await apiRequest<RegionsResponse>('/regions');
-    return res.items;
+    if (isMockMode()) return (await mockPlaces.regions()).items;
+    return REGIONS.map(({ regionId, name }) => ({ regionId, name }));
   },
 
   // P02
-  async searchCandidates(params: CandidateSearchParams): Promise<Page<Candidate>> {
-    const res = isMockMode()
-      ? await mockPlaces.searchCandidates(params)
-      : await apiRequest<CandidateSearchResponse>('/place-candidates', { query: { ...params } });
+  async searchCandidates(
+    params: CandidateSearchParams & { nearText?: string },
+    cursor: PageParam = null,
+  ): Promise<Page<Candidate>> {
+    if (!isMockMode()) return srvPlaces.search(params, cursor);
+    const res: CandidateSearchResponse = await mockPlaces.searchCandidates({ ...params, page: mockPage(cursor) });
     return toPage(res, toCandidate);
   },
 
   // P03
   async recognizeLink(req: RecognitionRequest): Promise<Recognition> {
-    const res = isMockMode()
-      ? await mockPlaces.recognizeLink(req)
-      : await apiRequest<RecognitionResponse>('/place-recognitions', { method: 'POST', body: req });
-    return toRecognition(res);
+    if (!isMockMode()) return srvPlaces.resolveLink(req);
+    return toRecognition(await mockPlaces.recognizeLink(req));
   },
 
   // P04 (multipart image)
   async recognizeImage(image: { uri: string; mimeType: string; fileName: string }): Promise<Recognition> {
-    if (isMockMode()) return toRecognition(await mockPlaces.recognizeImage(image.uri));
-    const form = new FormData();
-    // React Native의 FormData 파일 형식 { uri, name, type }
-    form.append('image', { uri: image.uri, name: image.fileName, type: image.mimeType } as unknown as Blob);
-    const res = await apiRequest<RecognitionResponse>('/place-image-recognitions', {
-      method: 'POST',
-      body: form,
-      timeoutMs: 30_000,
-    });
-    return toRecognition(res);
+    if (!isMockMode()) return srvPlaces.resolveImage(image);
+    return toRecognition(await mockPlaces.recognizeImage(image.uri));
   },
 
   // P05
-  async list(params: PlaceListParams): Promise<Page<Place>> {
-    const res = isMockMode()
-      ? await mockPlaces.list(params)
-      : await apiRequest<PageResponse<PlaceResponse>>('/places', { query: { ...params } });
+  async list(params: Omit<PlaceListParams, 'page'>, cursor: PageParam = null): Promise<Page<Place>> {
+    if (!isMockMode()) return srvPlaces.list(params, cursor);
+    const res: PageResponse<PlaceResponse> = await mockPlaces.list({ ...params, page: mockPage(cursor) });
     return toPage(res, toPlace);
   },
 
   // P06
-  async create(input: PlaceInput): Promise<Place> {
-    const res = isMockMode()
-      ? await mockPlaces.create(input)
-      : await apiRequest<PlaceResponse>('/places', { method: 'POST', body: input });
-    return toPlace(res);
+  async create(input: PlaceInput & { server?: SrvCandidate | null }): Promise<Place> {
+    if (!isMockMode()) return srvPlaces.save(input);
+    const { server: _server, ...rest } = input;
+    return toPlace(await mockPlaces.create(rest));
   },
 
   // P07
   async get(id: PlaceId): Promise<Place> {
-    const res = isMockMode() ? await mockPlaces.get(id) : await apiRequest<PlaceResponse>(`/places/${id}`);
-    return toPlace(res);
+    if (!isMockMode()) return srvPlaces.get(id);
+    return toPlace(await mockPlaces.get(id));
   },
 
-  // P08
+  // P08: 서버에 장소 수정 API가 없다. 실서버 모드에서는 화면에서 수정 버튼을 숨긴다.
   async update(id: PlaceId, input: Partial<PlaceInput>): Promise<Place> {
-    const res = isMockMode()
-      ? await mockPlaces.update(id, input)
-      : await apiRequest<PlaceResponse>(`/places/${id}`, { method: 'PATCH', body: input });
-    return toPlace(res);
+    if (!isMockMode()) throw new UnsupportedError('장소 정보 수정은 아직 서버에서 지원하지 않아요.');
+    return toPlace(await mockPlaces.update(id, input));
   },
 
   // P09
   async remove(id: PlaceId): Promise<void> {
-    if (isMockMode()) return mockPlaces.remove(id);
-    await apiRequest<void>(`/places/${id}`, { method: 'DELETE' });
+    if (!isMockMode()) return srvPlaces.remove(id);
+    return mockPlaces.remove(id);
+  },
+
+  /** 실서버 전용: 보관함 장소 기준 주변 후보 */
+  async nearby(id: PlaceId, category: SrvNearbyCategory): Promise<Candidate[]> {
+    if (isMockMode()) throw new UnsupportedError('mock에서는 쓰지 않아요.');
+    return srvPlaces.nearby(id, category);
   },
 };

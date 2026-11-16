@@ -5,6 +5,8 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { Candidate } from '@/types/model';
 
+import { TagChips } from './TagChips';
+
 interface CandidateListProps {
   candidates: Candidate[];
   loading?: boolean;
@@ -45,10 +47,12 @@ export function CandidateList({
             <View style={styles.titleRow}>
               <Text style={styles.name}>{c.name}</Text>
               {c.categoryLabel ? <Text style={styles.tag}>{c.categoryLabel}</Text> : null}
+              {c.matchType === 'SIMILAR' ? <Text style={styles.similar}>비슷한 장소</Text> : null}
             </View>
             <Text style={styles.sub}>{c.address ?? '주소 정보 없음'}</Text>
             <Text style={styles.sub}>{c.openingHours ?? '운영시간 확인 필요'}</Text>
           </View>
+          <TagChips tags={c.tags} compact />
           <Button
             title={actionLabel}
             variant="secondary"
@@ -85,4 +89,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   sub: { fontSize: fontSize.caption, color: colors.textSub },
+  similar: { fontSize: fontSize.caption, color: colors.textSub },
 });

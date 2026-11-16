@@ -69,6 +69,12 @@ export interface RegionsResponse {
   items: Region[];
 }
 
+/** 블로그 후기 기반 분위기 태그(서버 공지 11/10). label은 서버가 정한 12개 중 하나 */
+export interface PlaceTag {
+  label: string;
+  mentionCount: number;
+}
+
 export interface PlaceCandidate {
   name: string;
   address: string | null;
@@ -77,6 +83,8 @@ export interface PlaceCandidate {
   sourceUrl: string | null;
   categoryLabel: string | null;
   openingHours: string | null;
+  /** 링크·이미지 인식 후보에만 들어 있다. 근거가 약하면 [] */
+  tags?: PlaceTag[];
 }
 
 export interface CandidateSearchParams {
@@ -119,6 +127,8 @@ export interface PlaceInput {
   latitude: number | null;
   longitude: number | null;
   sourceUrl: string | null;
+  /** 고른 후보의 tags를 그대로 보낸다. 최대 5개 */
+  tags?: PlaceTag[];
 }
 
 export interface PlaceResponse {
@@ -130,6 +140,8 @@ export interface PlaceResponse {
   sourceUrl: string | null;
   sharedPlaceId: number | null;
   sourceSharedPlaceId: number | null;
+  /** 없으면 [] */
+  tags: PlaceTag[];
   createdAt: string;
   updatedAt: string;
 }
@@ -156,6 +168,10 @@ export interface PlaceSnapshot {
   address: string | null;
   latitude: number;
   longitude: number;
+  /** 실서버 전용(카카오 장소 ID). mock은 무시한다 */
+  providerPlaceId?: string | null;
+  /** 실서버 전용(내 보관함 장소 ID). 공동 코스에 장소를 더할 때 필요하다 */
+  savedPlaceId?: number | null;
 }
 
 export interface WalkingLeg {
@@ -332,7 +348,8 @@ export interface SharedCourseResponse extends SharedBase {
 export type UnshareScope = 'SHARED_ONLY' | 'PERSONAL_AND_SHARED';
 
 // 11.1 비공개 메모 (N01~N05). targetId는 PLACE면 placeId, COURSE면 courseId(본문 ID)
-export type MemoTargetType = 'PLACE' | 'COURSE';
+/** SHARED_COURSE는 실서버 전용(공동 코스에 다는 내 메모). mock은 COURSE 본문 ID를 쓴다 */
+export type MemoTargetType = 'PLACE' | 'COURSE' | 'SHARED_COURSE';
 
 export interface MemoResponse {
   memoId: number;

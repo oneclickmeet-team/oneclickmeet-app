@@ -9,10 +9,12 @@ import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { useCurrentCouple, useSharePlace } from '@/features/couple/hooks/useCouple';
 import { MemoSection } from '@/features/notes/components/NoteSections';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { PlaceId } from '@/types/ids';
 import type { Place } from '@/types/model';
 
+import { TagChips } from '../components/TagChips';
 import { useDeletePlace, usePlace, useUpdatePlace } from '../hooks/usePlaces';
 
 function formatDate(iso: string) {
@@ -26,6 +28,7 @@ export function PlaceDetailScreen() {
   const placeId = Number(id) > 0 ? (Number(id) as PlaceId) : null;
   const place = usePlace(placeId);
   const remove = useDeletePlace();
+  const isMock = useIsMock();
 
   const confirmDelete = () => {
     if (!placeId) return;
@@ -74,7 +77,8 @@ export function PlaceDetailScreen() {
       ) : null}
 
       <ShareBox placeId={p.id} sharedPlaceId={p.sharedPlaceId} />
-      <MemoSection targetType="PLACE" targetId={p.id} />
+      {/* 실서버는 장소 메모를 아직 받지 않는다. */}
+      {isMock ? <MemoSection targetType="PLACE" targetId={p.id} /> : null}
 
       <ErrorBanner error={remove.error} />
       <Button title="보관함에서 삭제" variant="text" loading={remove.isPending} onPress={confirmDelete} />
@@ -85,6 +89,8 @@ export function PlaceDetailScreen() {
 // 장소 기본 정보 보기 + 이름·주소 수정(P08). 좌표는 바꾸지 않는다(위치를 바꾸려면 다시 검색해서 저장).
 function InfoCard({ place: p }: { place: Place }) {
   const update = useUpdatePlace(p.id);
+  // 실서버에는 보관함 장소 수정 API가 없다.
+  const canEdit = useIsMock();
   const [draft, setDraft] = useState<{ name: string; address: string } | null>(null);
   const nameInvalid = draft !== null && (draft.name.trim().length === 0 || draft.name.length > 255);
 
@@ -133,9 +139,12 @@ function InfoCard({ place: p }: { place: Place }) {
     <View style={styles.card}>
       <View style={styles.editRow}>
         <Text style={[styles.name, { flex: 1 }]}>{p.name}</Text>
-        <MiniButton label="수정" onPress={() => setDraft({ name: p.name, address: p.address ?? '' })} />
+        {canEdit ? (
+          <MiniButton label="수정" onPress={() => setDraft({ name: p.name, address: p.address ?? '' })} />
+        ) : null}
       </View>
       <Text style={styles.sub}>{p.address ?? '주소 없음'}</Text>
+      <TagChips tags={p.tags} />
       {p.coords ? null : (
         <Text style={styles.warn}>위치 정보가 없어서 코스 추천 기준 장소로는 쓸 수 없어요.</Text>
       )}
@@ -149,7 +158,9 @@ function ShareBox({ placeId, sharedPlaceId }: { placeId: Place['id']; sharedPlac
   const router = useRouter();
   const { couple } = useCurrentCouple();
   const share = useSharePlace();
-  if (!couple) return null;
+  // 실서버에는 장소 공유가 아직 없다(코스 공유만 있다).
+  const isMock = useIsMock();
+  if (!couple || !isMock) return null;
   const name = couple.partner?.name ?? '상대';
 
   if (sharedPlaceId !== null) {

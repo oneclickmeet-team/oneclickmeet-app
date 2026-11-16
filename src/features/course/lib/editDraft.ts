@@ -36,6 +36,8 @@ export function draftFromCourse(course: Course): CourseDraft {
       name: p.name,
       address: p.address,
       coords: p.coords,
+      providerPlaceId: p.providerPlaceId ?? null,
+      savedPlaceId: p.savedPlaceId ?? null,
       items: p.items.map((i) => ({
         key: `i-${i.id}`,
         courseItemId: i.id,
@@ -58,6 +60,8 @@ const toPlaceWithItems = (p: DraftPlace): PlaceWithItems => ({
   address: p.address,
   latitude: p.coords.latitude,
   longitude: p.coords.longitude,
+  providerPlaceId: p.providerPlaceId ?? null,
+  savedPlaceId: p.savedPlaceId ?? null,
   items: p.items.map(toItemInput),
 });
 

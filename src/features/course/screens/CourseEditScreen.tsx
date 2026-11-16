@@ -11,6 +11,7 @@ import { CandidateList } from '@/features/place/components/CandidateList';
 import { useCandidateSearch } from '@/features/place/hooks/usePlaces';
 import { useDebounced } from '@/lib/useDebounced';
 import { walkMinutes } from '@/lib/walking';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { Candidate, Coords } from '@/types/model';
 
@@ -29,6 +30,7 @@ export function CourseEditScreen() {
   const draft = useCourseDraftStore();
   const clearRecommendation = useRecommendationStore((s) => s.clear);
   const create = useCreateCourse();
+  const isMock = useIsMock();
 
   // 교체·추가 패널: index가 있으면 그 자리 교체, 'add'면 끝에 추가
   const [picker, setPicker] = useState<number | 'add' | null>(null);
@@ -38,18 +40,17 @@ export function CourseEditScreen() {
   const legMinutes = draft.stops.slice(1).map((s, i) => walkMinutes(draft.stops[i].coords, s.coords));
 
   // 검색 기준 좌표: 교체면 그 장소, 추가면 마지막 장소 주변
-  const pivot: Coords | null =
-    picker === null
-      ? null
-      : picker === 'add'
-        ? draft.stops[draft.stops.length - 1]?.coords ?? null
-        : draft.stops[picker]?.coords ?? null;
+  const pivotStop =
+    picker === null ? null : picker === 'add' ? draft.stops[draft.stops.length - 1] ?? null : draft.stops[picker] ?? null;
+  const pivot: Coords | null = pivotStop?.coords ?? null;
   const search = useCandidateSearch(
     {
       query: debounced || undefined,
       latitude: pivot?.latitude,
       longitude: pivot?.longitude,
       radiusMeters: 1000,
+      // 실서버 검색은 위치 파라미터가 없어서 기준 장소 주소(구·동)를 검색어 앞에 붙인다.
+      nearText: pivotStop?.address ?? undefined,
     },
     picker !== null && pivot !== null,
   );
@@ -60,7 +61,7 @@ export function CourseEditScreen() {
 
   const pick = (c: Candidate) => {
     if (!c.coords) return;
-    const stop = { name: c.name, address: c.address, coords: c.coords };
+    const stop = { name: c.name, address: c.address, coords: c.coords, providerPlaceId: c.server?.providerPlaceId ?? null };
     if (picker === 'add') draft.add(stop);
     else if (typeof picker === 'number') draft.replace(picker, stop);
     setPicker(null);
@@ -94,6 +95,8 @@ export function CourseEditScreen() {
           address: s.address,
           latitude: s.coords.latitude,
           longitude: s.coords.longitude,
+          providerPlaceId: s.providerPlaceId ?? null,
+          savedPlaceId: s.savedPlaceId ?? null,
           items: [],
         })),
       },
@@ -145,10 +148,10 @@ export function CourseEditScreen() {
             {picker === 'add' ? '마지막 장소 근처에서 추가' : `${picker + 1}번째 장소 바꾸기`}
           </Text>
           <TextField
-            label="이름으로 좁히기 (선택)"
+            label={isMock ? '이름으로 좁히기 (선택)' : '근처에서 찾을 장소'}
             value={query}
             onChangeText={setQuery}
-            placeholder="비워 두면 근처 장소를 모두 보여 줘요"
+            placeholder={isMock ? '비워 두면 근처 장소를 모두 보여 줘요' : '예: 카페, 파스타 (검색어가 필요해요)'}
           />
           <CandidateList
             candidates={candidates}

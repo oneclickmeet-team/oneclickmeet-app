@@ -40,6 +40,8 @@ function validContent(content: string, max: number) {
 }
 
 function canSeeTarget(actorId: number, type: MemoTargetType, id: number) {
+  // SHARED_COURSE 메모는 실서버 전용이다. mock은 COURSE 본문 ID를 쓴다.
+  if (type === 'SHARED_COURSE') return false;
   const store = db();
   const owned =
     type === 'PLACE'

@@ -6,6 +6,7 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { Screen } from '@/components/Screen';
 import { ActivityList } from '@/features/activity/components/ActivityList';
 import { CommentSection, MemoSection } from '@/features/notes/components/NoteSections';
+import { TagChips } from '@/features/place/components/TagChips';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { CoupleId, SharedPlaceId } from '@/types/ids';
 
@@ -53,6 +54,7 @@ export function SharedPlaceScreen() {
         <Text style={styles.badge}>{s.sharedByMe ? '내가 공유' : `${partner}가 공유`}</Text>
         <Text style={styles.name}>{p.name}</Text>
         <Text style={styles.sub}>{p.address ?? '주소 없음'}</Text>
+        <TagChips tags={p.tags} />
         {p.coords ? null : <Text style={styles.warn}>위치 정보가 없어서 코스 추천 기준으로는 쓸 수 없어요.</Text>}
       </View>
 

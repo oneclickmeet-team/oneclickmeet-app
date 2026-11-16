@@ -10,6 +10,7 @@ import { TextField } from '@/components/TextField';
 import { useLogout, useMe, useUpdateMe } from '@/features/auth/hooks/useAuth';
 import { useCurrentCouple } from '@/features/couple/hooks/useCouple';
 import { useAuthStore } from '@/stores/authStore';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 
 export function MyScreen() {
@@ -20,7 +21,9 @@ export function MyScreen() {
   const { couple } = useCurrentCouple();
   const updateMe = useUpdateMe();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const nameInvalid = nameDraft !== null && (nameDraft.trim().length === 0 || nameDraft.length > 50);
+  // 서버 닉네임은 30자까지
+  const nameMax = useIsMock() ? 50 : 30;
+  const nameInvalid = nameDraft !== null && (nameDraft.trim().length === 0 || nameDraft.length > nameMax);
   const coupleText = !couple
     ? '아직 커플 연결 전이에요'
     : couple.status === 'ACTIVE'
@@ -43,9 +46,9 @@ export function MyScreen() {
               label="표시 이름 (상대에게 보여요)"
               value={nameDraft}
               onChangeText={setNameDraft}
-              maxLength={50}
+              maxLength={nameMax}
               autoFocus
-              error={nameInvalid ? '1~50자로 입력해 주세요.' : undefined}
+              error={nameInvalid ? `1~${nameMax}자로 입력해 주세요.` : undefined}
             />
             <ErrorBanner error={updateMe.error} />
             <View style={styles.nameRow}>

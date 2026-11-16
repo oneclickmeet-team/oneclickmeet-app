@@ -7,6 +7,7 @@ import { Screen } from '@/components/Screen';
 import { CourseView } from '@/features/course/components/CourseView';
 import { ActivityList } from '@/features/activity/components/ActivityList';
 import { CommentSection, MemoSection } from '@/features/notes/components/NoteSections';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { CoupleId, SharedCourseId } from '@/types/ids';
 import type { SharedCourse } from '@/types/model';
@@ -20,7 +21,9 @@ const toId = <T,>(v: string | undefined) => (Number(v) > 0 ? (Number(v) as T) : 
 // 공동 코스 상세(S07) + 두 사람 모두 편집(S08) + 첨언·메모 + 공유 취소(S09)
 export function SharedCourseScreen() {
   const params = useLocalSearchParams<{ coupleId: string; sharedCourseId: string }>();
-  const coupleId = toId<CoupleId>(params.coupleId);
+  // 실서버 알림에서 들어오면 coupleId가 0이다. 지금 관계로 대신한다(실서버는 공동 코스 ID만으로 조회한다).
+  const { couple: current } = useCurrentCouple();
+  const coupleId = toId<CoupleId>(params.coupleId) ?? current?.id ?? null;
   const id = toId<SharedCourseId>(params.sharedCourseId);
   const shared = useSharedCourse(coupleId, id);
 
@@ -49,6 +52,7 @@ function SharedCourseView({ shared, coupleId, id }: { shared: SharedCourse; coup
   const unshare = useUnshareCourse();
   const { couple } = useCurrentCouple();
   const partner = couple?.id === coupleId ? couple.partner?.name ?? '상대' : '상대';
+  const isMock = useIsMock();
 
   return (
     <CourseView
@@ -63,7 +67,7 @@ function SharedCourseView({ shared, coupleId, id }: { shared: SharedCourse; coup
           {shared.readOnly ? <GraceBanner daysLeft={couple?.id === coupleId ? couple.graceDaysLeft : null} /> : null}
           <View style={styles.who}>
             <Text style={styles.whoText}>
-              {shared.sharedByMe ? '내가 공유한 코스' : `${partner}가 공유한 코스`}
+              {shared.sharedByMe === null ? `${partner}와 함께 보는 코스` : shared.sharedByMe ? '내가 공유한 코스' : `${partner}가 공유한 코스`}
               {shared.readOnly ? '' : ' · 둘 다 편집할 수 있어요'}
             </Text>
           </View>
@@ -72,7 +76,11 @@ function SharedCourseView({ shared, coupleId, id }: { shared: SharedCourse; coup
       footer={
         <>
           <CommentSection coupleId={coupleId} targetType="SHARED_COURSE" targetId={id} readOnly={shared.readOnly} />
-          <MemoSection targetType="COURSE" targetId={shared.course.id} />
+          {isMock ? (
+            <MemoSection targetType="COURSE" targetId={shared.course.id} />
+          ) : (
+            <MemoSection targetType="SHARED_COURSE" targetId={id} />
+          )}
           <ActivityList
             coupleId={coupleId}
             title="변경 기록"

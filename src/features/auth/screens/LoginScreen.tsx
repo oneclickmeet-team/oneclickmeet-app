@@ -58,7 +58,11 @@ export function LoginScreen() {
 
       {useMock ? (
         <Text style={styles.hint}>데모 계정: demo@oneclickmeet.app / demo1234</Text>
-      ) : null}
+      ) : (
+        <Text style={styles.hint}>
+          실제 서버에는 이메일 로그인이 아직 없어요. 개발자 설정에서 토큰으로 로그인하거나 mock을 켜 주세요.
+        </Text>
+      )}
 
       <Button
         title="개발자 설정 (서버 주소)"

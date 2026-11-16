@@ -8,6 +8,7 @@ import type {
   PlaceInput,
   PlaceListParams,
   PlaceResponse,
+  PlaceTag,
   RecognitionRequest,
   RecognitionResponse,
   Region,
@@ -18,14 +19,8 @@ import type {
 import { badRequest, delay, fail, nowIso, requireMemberId } from './core';
 import { db, saveDb, type MockPlace } from './db';
 
-export const REGIONS: (Region & { latitude: number; longitude: number })[] = [
-  { regionId: 'HANSUNG', name: '한성대입구역', latitude: 37.5884, longitude: 127.006 },
-  { regionId: 'SUNGSHIN', name: '성신여대역', latitude: 37.5926, longitude: 127.0164 },
-  { regionId: 'HYEHWA', name: '혜화', latitude: 37.5822, longitude: 127.0019 },
-  { regionId: 'SEOCHON', name: '서촌', latitude: 37.5797, longitude: 126.9705 },
-  { regionId: 'YEONNAM', name: '연남', latitude: 37.5627, longitude: 126.9255 },
-  { regionId: 'JAMSIL', name: '잠실', latitude: 37.5133, longitude: 127.1001 },
-];
+export { REGIONS } from '@/lib/regions';
+import { REGIONS } from '@/lib/regions';
 
 // [이름 뒤에 붙일 말, 표시 카테고리, 추천 코드, 위도 오프셋, 경도 오프셋] (오프셋 0.001 ≈ 100m)
 const TEMPLATES: [string, string, CategoryCode, number, number][] = [
@@ -47,6 +42,28 @@ const TEMPLATES: [string, string, CategoryCode, number, number][] = [
   ['동네 공원', '산책', 'WALK', 0.0024, 0.0003],
 ];
 
+// 서버가 쓰는 태그 12개. mock 후보에는 카테고리에 맞는 것만 골라 붙인다.
+const TAGS_BY_CODE: Record<CategoryCode, string[]> = {
+  MEAL: ['음식이 맛있어요', '양이 많아요', '특별한 메뉴가 있어요', '아늑해요'],
+  CAFE: ['디저트가 맛있어요', '사진이 잘나와요', '집중하기 좋아요', '차분한 분위기에요', '뷰가 좋아요'],
+  BAR: ['혼술하기 좋아요', '아늑해요', '컨셉이 독특해요', '특별한 메뉴가 있어요'],
+  ACTIVITY: ['컨셉이 독특해요', '사진이 잘나와요'],
+  CULTURE: ['차분한 분위기에요', '컨셉이 독특해요', '사진이 잘나와요'],
+  WALK: ['야외공간이 멋져요', '뷰가 좋아요', '차분한 분위기에요'],
+  SHOPPING: ['컨셉이 독특해요', '사진이 잘나와요'],
+};
+
+/** 네 곳 중 한 곳은 근거가 약한 장소로 보고 []를 준다(태그 영역 숨김 확인용). */
+function mockTags(code: CategoryCode, i: number): PlaceTag[] {
+  if (i % 4 === 3) return [];
+  const labels = TAGS_BY_CODE[code];
+  const n = Math.min(labels.length, 2 + (i % 3));
+  return Array.from({ length: n }, (_, k) => ({
+    label: labels[(i + k) % labels.length],
+    mentionCount: Math.max(3, 18 - k * 5 - (i % 4)),
+  }));
+}
+
 export const CATALOG: (PlaceCandidate & { regionId: RegionId; code: CategoryCode })[] = REGIONS.flatMap((r) =>
   TEMPLATES.map(([suffix, category, code, dLat, dLng], i) => ({
     regionId: r.regionId,
@@ -58,6 +75,7 @@ export const CATALOG: (PlaceCandidate & { regionId: RegionId; code: CategoryCode
     sourceUrl: null,
     categoryLabel: category,
     openingHours: i % 3 === 0 ? null : '11:00~21:00',
+    tags: mockTags(code, i),
   })),
 );
 
@@ -76,8 +94,13 @@ function paginate<T>(all: T[], page = 0, size = 20): PageResponse<T> {
   return { items: all.slice(start, start + size), page, size, hasNext: start + size < all.length };
 }
 
-function stripRegion({ regionId: _r, code: _c, ...rest }: (typeof CATALOG)[number]): PlaceCandidate {
+// 검색(P02) 후보에는 tags가 없다. 링크·이미지 인식 후보에만 붙는다(서버 공지 11/10).
+function stripRegion({ regionId: _r, code: _c, tags: _t, ...rest }: (typeof CATALOG)[number]): PlaceCandidate {
   return rest;
+}
+
+function withTags(c: PlaceCandidate): PlaceCandidate {
+  return { ...c, tags: CATALOG.find((x) => x.name === c.name)?.tags ?? [] };
 }
 
 function searchCatalog(query: string): PlaceCandidate[] {
@@ -96,10 +119,12 @@ function validatePlaceInput(input: PlaceInput) {
   if ((input.latitude === null) !== (input.longitude === null)) {
     badRequest('latitude', '위도와 경도는 함께 입력해야 해요.');
   }
+  if (input.tags && input.tags.length > 5) badRequest('tags', '태그는 5개까지 보낼 수 있어요.');
 }
 
 export function toPlaceResponse({ ownerId: _o, categoryCode: _c, ...rest }: MockPlace): PlaceResponse {
-  return rest;
+  // 태그 기능 전에 저장된 mock 데이터에는 tags가 없다.
+  return { ...rest, tags: rest.tags ?? [] };
 }
 
 function findOwned(placeId: number) {
@@ -153,7 +178,7 @@ export const mockPlaces = {
       return {
         status: 'CANDIDATES_FOUND',
         extractedQuery: query,
-        candidates,
+        candidates: candidates.map(withTags),
         sourceUrl: req.sourceUrl ?? null,
         message: null,
       };
@@ -175,7 +200,7 @@ export const mockPlaces = {
     return {
       status: 'CANDIDATES_FOUND',
       extractedQuery: '한성대입구역 카페',
-      candidates: searchCatalog('한성대입구역').slice(0, 3),
+      candidates: searchCatalog('한성대입구역').slice(0, 4).map(withTags),
       sourceUrl: null,
       message: null,
     };
@@ -221,6 +246,7 @@ export const mockPlaces = {
       sourceUrl: input.sourceUrl,
       sharedPlaceId: null,
       sourceSharedPlaceId: null,
+      tags: input.tags ?? [],
       createdAt: now,
       updatedAt: now,
       // mock 전용: 가상 후보에서 저장했으면 그 카테고리를 기억해 둔다.

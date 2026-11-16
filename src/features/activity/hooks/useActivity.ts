@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { CommentTargetType } from '@/types/api';
 import type { CoupleId } from '@/types/ids';
+import type { PageParam } from '@/types/model';
 
 import { activityApi } from '../api/activityApi';
 
@@ -24,6 +25,11 @@ export function useUnreadCount(enabled = true) {
     // 푸시(FCM)가 붙기 전까지는 화면이 떠 있는 동안 30초마다 확인한다.
     refetchInterval: 30_000,
   });
+  // 실서버는 정확한 수(unreadCount)를 준다.
+  if (q.data?.unreadCount !== undefined) {
+    const n = q.data.unreadCount;
+    return { count: n, label: n > 99 ? '99+' : String(n) };
+  }
   const count = q.data?.items.length ?? 0;
   return { count, label: q.data?.hasNext ? `${UNREAD_PAGE}+` : String(count) };
 }
@@ -31,9 +37,9 @@ export function useUnreadCount(enabled = true) {
 export function useNotifications() {
   return useInfiniteQuery({
     queryKey: activityKeys.list(false),
-    queryFn: ({ pageParam }) => activityApi.notifications({ page: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    queryFn: ({ pageParam }) => activityApi.notifications({}, pageParam),
+    initialPageParam: null as PageParam,
+    getNextPageParam: (last) => (last.hasNext ? last.next : undefined),
   });
 }
 

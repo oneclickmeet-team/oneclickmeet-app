@@ -1,7 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CandidateSearchParams, PlaceInput, PlaceListParams } from '@/types/api';
+import { useSettingsStore } from '@/stores/settingsStore';
 import type { PlaceId } from '@/types/ids';
+import type { PageParam } from '@/types/model';
 
 import { placeApi } from '../api/placeApi';
 
@@ -25,9 +27,9 @@ export function useRegions() {
 export function usePlaceList(filters: Omit<PlaceListParams, 'page'> = {}) {
   return useInfiniteQuery({
     queryKey: placeKeys.list(filters),
-    queryFn: ({ pageParam }) => placeApi.list({ ...filters, page: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    queryFn: ({ pageParam }) => placeApi.list(filters, pageParam),
+    initialPageParam: null as PageParam,
+    getNextPageParam: (last) => (last.hasNext ? last.next : undefined),
   });
 }
 
@@ -39,11 +41,13 @@ export function usePlace(id: PlaceId | null) {
   });
 }
 
-export function useCandidateSearch(params: CandidateSearchParams, enabled = true) {
+export function useCandidateSearch(params: CandidateSearchParams & { nearText?: string }, enabled = true) {
+  const mock = useSettingsStore((s) => s.useMock);
+  // 실서버 검색은 검색어가 필수라 좌표만으로는 부르지 않는다(지역 칩은 지역 이름을 검색어로 쓴다).
   const hasInput =
-    Boolean(params.query?.trim()) || params.regionId !== undefined || params.latitude !== undefined;
+    Boolean(params.query?.trim()) || params.regionId !== undefined || (mock && params.latitude !== undefined);
   return useQuery({
-    queryKey: placeKeys.candidates(params),
+    queryKey: [...placeKeys.candidates(params), mock] as const,
     queryFn: () => placeApi.searchCandidates({ size: 15, ...params }),
     enabled: enabled && hasInput,
     staleTime: 60_000,

@@ -19,7 +19,7 @@ interface AuthState {
 }
 
 function persist(state: Pick<AuthState, 'accessToken' | 'refreshToken' | 'member'>) {
-  if (!state.accessToken || !state.refreshToken || !state.member) return;
+  if (!state.accessToken || state.refreshToken === null || !state.member) return;
   const session: Session = {
     accessToken: state.accessToken,
     refreshToken: state.refreshToken,

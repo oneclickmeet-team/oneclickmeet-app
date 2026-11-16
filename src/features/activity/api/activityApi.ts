@@ -1,11 +1,12 @@
-// 활동 기록(H01)과 알림(H02, H03)
-import { apiRequest } from '@/lib/apiClient';
+// 활동 기록과 알림. mock은 TRD(H01~H03), 실서버는 src/server/activity.ts.
+import { mockPage } from '@/features/place/api/placeApi';
 import { mockActivity } from '@/mocks/activity';
+import { srvActivity } from '@/server/activity';
 import { useAuthStore } from '@/stores/authStore';
 import { isMockMode } from '@/stores/settingsStore';
 import type { ActivityResponse, CommentTargetType, NotificationResponse, PageResponse } from '@/types/api';
 import type { CoupleId } from '@/types/ids';
-import type { ActivityItem, NotificationItem, Page } from '@/types/model';
+import type { ActivityItem, NotificationItem, Page, PageParam } from '@/types/model';
 
 import { activitySentence } from '../lib/activityText';
 
@@ -45,35 +46,32 @@ function toNotification(res: NotificationResponse): NotificationItem {
 
 const toPage = <A, B>(res: PageResponse<A>, map: (a: A) => B): Page<B> => ({
   items: res.items.map(map),
-  page: res.page,
   hasNext: res.hasNext,
+  next: res.hasNext ? String(res.page + 1) : null,
 });
 
 export const activityApi = {
-  // H01
+  // H01: 실서버는 커플 구분 없이 내 활동 기록 전체를 준다. 대상이 있으면 앱에서 거른다.
   async activities(
     coupleId: CoupleId,
-    params: { page?: number; size?: number; targetType?: CommentTargetType; targetId?: number } = {},
+    params: { size?: number; targetType?: CommentTargetType; targetId?: number } = {},
   ): Promise<Page<ActivityItem>> {
-    const res = isMockMode()
-      ? await mockActivity.activities(coupleId, params)
-      : await apiRequest<PageResponse<ActivityResponse>>(`/couples/${coupleId}/activities`, { query: { ...params } });
-    return toPage(res, toActivity);
+    if (!isMockMode()) return srvActivity.activities(params);
+    return toPage(await mockActivity.activities(coupleId, { ...params, page: 0 }), toActivity);
   },
 
-  // H02
-  async notifications(params: { page?: number; size?: number; unreadOnly?: boolean } = {}): Promise<Page<NotificationItem>> {
-    const res = isMockMode()
-      ? await mockActivity.notifications(params)
-      : await apiRequest<PageResponse<NotificationResponse>>('/notifications', { query: { ...params } });
-    return toPage(res, toNotification);
+  // H02: 실서버 응답에는 읽지 않은 수(unreadCount)가 같이 온다.
+  async notifications(
+    params: { size?: number; unreadOnly?: boolean } = {},
+    cursor: PageParam = null,
+  ): Promise<Page<NotificationItem> & { unreadCount?: number }> {
+    if (!isMockMode()) return srvActivity.notifications(params, cursor);
+    return toPage(await mockActivity.notifications({ ...params, page: mockPage(cursor) }), toNotification);
   },
 
   // H03
   async markRead(id: number): Promise<NotificationItem> {
-    const res = isMockMode()
-      ? await mockActivity.markRead(id, true)
-      : await apiRequest<NotificationResponse>(`/notifications/${id}`, { method: 'PATCH', body: { isRead: true } });
-    return toNotification(res);
+    if (!isMockMode()) return srvActivity.markRead(id);
+    return toNotification(await mockActivity.markRead(id, true));
   },
 };

@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { CourseEditRequest, UnshareScope } from '@/types/api';
 import type { CoupleId, CourseId, PlaceId, SharedCourseId, SharedPlaceId } from '@/types/ids';
+import type { PageParam, SharedCourse } from '@/types/model';
 
 import { coupleApi, sharedApi } from '../api/coupleApi';
 
@@ -72,8 +73,8 @@ export function useSharedPlaces(coupleId: CoupleId | null) {
   return useInfiniteQuery({
     queryKey: coupleKeys.sharedPlaces(coupleId ?? (0 as CoupleId)),
     queryFn: ({ pageParam }) => sharedApi.places(coupleId!, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    initialPageParam: null as PageParam,
+    getNextPageParam: (last) => (last.hasNext ? last.next : undefined),
     enabled: coupleId !== null,
   });
 }
@@ -90,8 +91,8 @@ export function useSharedCourses(coupleId: CoupleId | null) {
   return useInfiniteQuery({
     queryKey: coupleKeys.sharedCourses(coupleId ?? (0 as CoupleId)),
     queryFn: ({ pageParam }) => sharedApi.courses(coupleId!, pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    initialPageParam: null as PageParam,
+    getNextPageParam: (last) => (last.hasNext ? last.next : undefined),
     enabled: coupleId !== null,
   });
 }
@@ -143,7 +144,8 @@ export function useUnshareCourse() {
 export function useEditSharedCourse(coupleId: CoupleId, id: SharedCourseId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (req: CourseEditRequest) => sharedApi.editCourse(coupleId, id, req),
+    mutationFn: (req: CourseEditRequest) =>
+      sharedApi.editCourse(coupleId, id, req, queryClient.getQueryData<SharedCourse>(coupleKeys.sharedCourse(coupleId, id))),
     onSuccess: (shared) => {
       queryClient.setQueryData(coupleKeys.sharedCourse(coupleId, id), shared);
       void queryClient.invalidateQueries({ queryKey: coupleKeys.sharedCourses(coupleId) });

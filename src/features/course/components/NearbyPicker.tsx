@@ -6,6 +6,7 @@ import { TextField } from '@/components/TextField';
 import { CandidateList } from '@/features/place/components/CandidateList';
 import { useCandidateSearch } from '@/features/place/hooks/usePlaces';
 import { useDebounced } from '@/lib/useDebounced';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { Coords, CourseStop } from '@/types/model';
 
@@ -13,12 +14,15 @@ import type { Coords, CourseStop } from '@/types/model';
 export function NearbyPicker({
   title,
   pivot,
+  pivotAddress,
   excludeNames,
   onPick,
   onClose,
 }: {
   title: string;
   pivot: Coords;
+  /** 실서버 검색어 앞에 붙일 기준 장소 주소 */
+  pivotAddress?: string | null;
   excludeNames: string[];
   onPick: (stop: CourseStop) => void;
   onClose: () => void;
@@ -30,7 +34,9 @@ export function NearbyPicker({
     latitude: pivot.latitude,
     longitude: pivot.longitude,
     radiusMeters: 1000,
+    nearText: pivotAddress ?? undefined,
   });
+  const isMock = useIsMock();
   // 코스에는 좌표가 있는 후보만 넣을 수 있다(PlaceSnapshot 좌표 필수).
   const candidates = (search.data?.items ?? []).filter((c) => c.coords && !excludeNames.includes(c.name));
 
@@ -38,10 +44,10 @@ export function NearbyPicker({
     <View style={styles.panel}>
       <Text style={styles.title}>{title}</Text>
       <TextField
-        label="이름으로 좁히기 (선택)"
+        label={isMock ? '이름으로 좁히기 (선택)' : '근처에서 찾을 장소'}
         value={query}
         onChangeText={setQuery}
-        placeholder="비워 두면 근처 장소를 모두 보여 줘요"
+        placeholder={isMock ? '비워 두면 근처 장소를 모두 보여 줘요' : '예: 카페, 파스타 (검색어가 필요해요)'}
       />
       <CandidateList
         candidates={candidates}
@@ -49,7 +55,10 @@ export function NearbyPicker({
         error={search.error}
         actionLabel="이 장소로"
         emptyText="근처에서 찾은 장소가 없어요."
-        onSave={(c) => c.coords && onPick({ name: c.name, address: c.address, coords: c.coords })}
+        onSave={(c) =>
+          c.coords &&
+          onPick({ name: c.name, address: c.address, coords: c.coords, providerPlaceId: c.server?.providerPlaceId ?? null })
+        }
       />
       <Button title="닫기" variant="text" onPress={onClose} />
     </View>

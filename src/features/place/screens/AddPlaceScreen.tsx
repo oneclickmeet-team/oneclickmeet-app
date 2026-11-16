@@ -8,6 +8,7 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { useDebounced } from '@/lib/useDebounced';
+import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
 import type { RegionId } from '@/types/api';
 import type { Candidate } from '@/types/model';
@@ -33,6 +34,7 @@ export function AddPlaceScreen() {
   const [link, setLink] = useState('');
   const [linkCandidates, setLinkCandidates] = useState<Candidate[] | null>(null);
   const [manual, setManual] = useState(false);
+  const isMock = useIsMock();
   const [manualName, setManualName] = useState(params.query ?? '');
   const [manualAddress, setManualAddress] = useState('');
 
@@ -105,7 +107,7 @@ export function AddPlaceScreen() {
           error={search.error}
           savingName={create.isPending ? create.variables?.name : null}
           onSave={save}
-          emptyText="검색 결과가 없어요. 아래에서 직접 입력할 수 있어요."
+          emptyText={isMock ? '검색 결과가 없어요. 아래에서 직접 입력할 수 있어요.' : '검색 결과가 없어요. 검색어를 바꿔 보세요.'}
         />
       ) : null}
 
@@ -141,6 +143,8 @@ export function AddPlaceScreen() {
         ) : null}
       </View>
 
+      {/* 실서버는 카카오 장소(좌표·ID)만 저장할 수 있어서 직접 입력을 숨긴다. */}
+      {isMock ? (
       <View style={styles.box}>
         <Text style={styles.boxTitle}>목록에 없나요?</Text>
         {manual ? (
@@ -160,6 +164,9 @@ export function AddPlaceScreen() {
                   sourceUrl: null,
                   categoryLabel: null,
                   openingHours: null,
+                  tags: [],
+                  server: null,
+                  matchType: null,
                 })
               }
             />
@@ -168,6 +175,7 @@ export function AddPlaceScreen() {
           <Button title="직접 입력하기" variant="text" onPress={() => setManual(true)} />
         )}
       </View>
+      ) : null}
     </Screen>
   );
 }

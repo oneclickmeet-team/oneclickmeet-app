@@ -1,4 +1,5 @@
 // 화면이 쓰는 모델. 서버 계약(api.ts)과 분리해 둔다.
+import type { SrvCandidate } from './server';
 import type {
   CoupleId,
   CourseId,
@@ -12,7 +13,8 @@ import type {
 export interface Member {
   id: MemberId;
   displayName: string;
-  libraryId: LibraryId;
+  /** 실제 서버에는 없는 값(TRD 전용). 실서버 모드에서는 null */
+  libraryId: LibraryId | null;
   currentCoupleId: CoupleId | null;
   createdAt: string;
 }
@@ -28,6 +30,11 @@ export interface Coords {
   longitude: number;
 }
 
+export interface Tag {
+  label: string;
+  mentionCount: number;
+}
+
 export interface Place {
   id: PlaceId;
   name: string;
@@ -36,6 +43,10 @@ export interface Place {
   coords: Coords | null;
   sourceUrl: string | null;
   sharedPlaceId: SharedPlaceId | null;
+  /** 카카오 장소 ID(실서버). 코스에 담을 때 같이 보낸다. mock은 null */
+  providerPlaceId: string | null;
+  /** 블로그 후기 기반 태그. 없으면 [] */
+  tags: Tag[];
   createdAt: string;
 }
 
@@ -47,6 +58,11 @@ export interface Candidate {
   sourceUrl: string | null;
   categoryLabel: string | null;
   openingHours: string | null;
+  tags: Tag[];
+  /** 실서버 후보 원본. 보관함 저장 때 그대로 다시 보낸다. mock·직접 입력은 null */
+  server: SrvCandidate | null;
+  /** 링크·이미지 인식 결과에서 EXACT면 기본 선택, SIMILAR면 비슷한 후보 */
+  matchType: string | null;
 }
 
 export interface Recognition {
@@ -56,17 +72,24 @@ export interface Recognition {
   message: string | null;
 }
 
+/** 목록 한 쪽. next는 다음 쪽을 부를 때 그대로 넘기는 값(실서버 cursor, mock은 쪽 번호 문자열) */
 export interface Page<T> {
   items: T[];
-  page: number;
   hasNext: boolean;
+  next: string | null;
 }
+
+export type PageParam = string | null;
 
 // ---- 코스
 export interface CourseStop {
   name: string;
   address: string | null;
   coords: Coords;
+  /** 카카오 장소 ID(실서버 추천·보관함 장소). 코스 저장 때 스냅샷에 담는다 */
+  providerPlaceId?: string | null;
+  /** 내 보관함 장소에서 왔으면 그 ID. 공동 코스에 장소를 더할 때 필요하다 */
+  savedPlaceId?: number | null;
 }
 
 export interface RecommendedCourseModel {
@@ -79,7 +102,7 @@ export interface RecommendedCourseModel {
 
 export interface Recommendation {
   courses: RecommendedCourseModel[];
-  reason: 'INSUFFICIENT_PLACES' | 'UNSUPPORTED_REGION' | null;
+  reason: 'INSUFFICIENT_PLACES' | 'UNSUPPORTED_REGION' | 'NO_MORE_COURSES' | null;
 }
 
 export interface CourseItem {
@@ -116,7 +139,8 @@ export interface CourseSummaryModel {
   id: CourseId;
   title: string;
   placeCount: number;
-  amount: AmountSummaryModel;
+  /** 실서버 목록에는 금액이 없어서 null */
+  amount: AmountSummaryModel | null;
   shared: boolean;
   createdAt: string;
 }
@@ -145,7 +169,8 @@ export interface Invitation {
 
 export interface SharedMeta {
   coupleId: CoupleId;
-  sharedByMe: boolean;
+  /** 실서버는 누가 공유했는지 알려 주지 않아서 null */
+  sharedByMe: boolean | null;
   sharedAt: string;
   readOnly: boolean;
 }
@@ -158,6 +183,10 @@ export interface SharedPlace extends SharedMeta {
 export interface SharedCourse extends SharedMeta {
   sharedId: SharedCourseId;
   course: Course;
+  /** 실서버 목록은 장소 수만 준다(course.places는 비어 있음) */
+  placeCount: number;
+  /** 실서버 공동 코스 수정 때 보내는 구조 버전 */
+  structureVersion: number | null;
 }
 
 export interface SharedPage<T> extends Page<T> {
