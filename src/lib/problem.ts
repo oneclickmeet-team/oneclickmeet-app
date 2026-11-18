@@ -101,5 +101,7 @@ export function toUserMessage(error: unknown): string {
     if (error.serverMessage) return error.serverMessage;
     return STATUS_MESSAGES[error.status] ?? '문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
   }
+  // 앱이 직접 만든 한국어 안내(카카오 로그인 실패 등)는 그대로 보여 준다.
+  if (error instanceof Error && /[가-힣]/.test(error.message)) return error.message;
   return '알 수 없는 오류가 났어요.';
 }

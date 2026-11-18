@@ -6,6 +6,8 @@ import { isMockMode } from '@/stores/settingsStore';
 import type { LoginRequest, SignupRequest, UpdateMemberRequest } from '@/types/api';
 import type { Member, Session } from '@/types/model';
 
+import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
+
 import { toMember, toSession } from './convert';
 
 export const authApi = {
@@ -21,6 +23,12 @@ export const authApi = {
     return toSession(await mockAuth.login(req));
   },
 
+  /** 실서버: 카카오 SDK로 받은 토큰을 서버에 보내 로그인한다. 처음이면 서버가 가입시킨다. */
+  async kakaoLogin(): Promise<Session> {
+    const kakaoToken = await kakaoAccessToken();
+    return srvMembers.kakaoLogin(kakaoToken);
+  },
+
   /** 실서버 개발용: 접근 토큰으로 로그인 */
   async tokenLogin(accessToken: string, refreshToken: string): Promise<Session> {
     return srvMembers.tokenLogin(accessToken.trim(), refreshToken.trim());
@@ -28,7 +36,10 @@ export const authApi = {
 
   // A05
   async logout(refreshToken: string): Promise<void> {
-    if (!isMockMode()) return srvMembers.logout(refreshToken);
+    if (!isMockMode()) {
+      await kakaoLogout();
+      return srvMembers.logout(refreshToken);
+    }
     return mockAuth.logout({ refreshToken });
   },
 

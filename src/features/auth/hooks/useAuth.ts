@@ -17,6 +17,15 @@ export function useLogin() {
   });
 }
 
+// 실서버: 카카오 로그인. 취소는 오류로 보여 주지 않는다.
+export function useKakaoLogin() {
+  const setSession = useAuthStore((s) => s.setSession);
+  return useMutation({
+    mutationFn: () => authApi.kakaoLogin(),
+    onSuccess: (session) => setSession(session),
+  });
+}
+
 // TRD: 가입 응답 이후 A02로 로그인하는 흐름
 export function useSignup() {
   const setSession = useAuthStore((s) => s.setSession);
