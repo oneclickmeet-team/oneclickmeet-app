@@ -75,7 +75,12 @@ async function rawFetch(path: string, opts: RequestOptions, accessToken: string 
     });
   } catch (e) {
     const aborted = e instanceof Error && e.name === 'AbortError';
-    throw new NetworkError(aborted ? '서버 응답이 너무 늦어요.' : '서버에 연결하지 못했어요.');
+    const detail = e instanceof Error ? e.message : String(e);
+    // 원인 확인용: Metro 터미널에 찍힌다.
+    console.warn(`[api] ${opts.method ?? 'GET'} ${path} 실패: ${detail}`);
+    throw new NetworkError(
+      aborted ? '서버 응답이 너무 늦어요.' : __DEV__ ? `서버에 연결하지 못했어요. (${detail})` : '서버에 연결하지 못했어요.',
+    );
   } finally {
     clearTimeout(timer);
   }

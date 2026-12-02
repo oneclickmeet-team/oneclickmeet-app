@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { Screen } from '@/components/Screen';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { cardShadow, colors, fontSize, radius, spacing } from '@/theme';
 
 import { StopList } from '../components/StopList';
 import { useCourseDraftStore, useRecommendationStore } from '../store/courseStores';
@@ -20,6 +22,8 @@ export function CourseResultScreen() {
   const router = useRouter();
   const result = useRecommendationStore((s) => s.result);
   const startDraft = useCourseDraftStore((s) => s.start);
+  // 코스를 세로로 다 늘어놓지 않고 탭으로 하나씩 본다(Figma V3 추천 결과).
+  const [picked, setPicked] = useState(0);
 
   if (!result) {
     return (
@@ -33,46 +37,75 @@ export function CourseResultScreen() {
   if (result.courses.length === 0) {
     return (
       <Screen edges={[]}>
-        <View style={styles.card}>
-          <Text style={styles.title}>추천할 코스가 없어요</Text>
-          <Text style={styles.note}>{result.reason ? REASON_TEXT[result.reason] : ''}</Text>
+        <View style={styles.empty}>
+          <View style={styles.emptyIcon}>
+            <Text style={styles.emptyEmoji}>🔍</Text>
+          </View>
+          <Text style={styles.emptyTitle}>조건에 맞는 코스를 찾지 못했어요</Text>
+          <Text style={styles.emptyText}>{result.reason ? REASON_TEXT[result.reason] : '조건을 바꿔 다시 추천받아 보세요.'}</Text>
         </View>
-        <Button title="조건 바꾸기" variant="secondary" onPress={() => router.back()} />
+        <Button title="조건 수정" onPress={() => router.back()} />
+        <Button title="취소" variant="secondary" onPress={() => router.replace('/course')} />
       </Screen>
     );
   }
 
+  const c = result.courses[Math.min(picked, result.courses.length - 1)];
   return (
     <Screen edges={[]}>
-      <Text style={styles.note}>{result.courses.length}개 코스를 찾았어요. 하나를 골라 편집하고 저장하세요.</Text>
-      {result.courses.map((c, idx) => (
-        <View key={c.key} style={styles.card}>
-          <Text style={styles.badge}>코스 {idx + 1}</Text>
-          <Text style={styles.title}>{c.title}</Text>
-          <Text style={styles.note}>총 도보 약 {c.legMinutes.reduce((a, b) => a + b, 0)}분 (추정)</Text>
-          <StopList stops={c.stops} legMinutes={c.legMinutes} />
-          <Button
-            title="이 코스로 정하기"
-            onPress={() => {
-              startDraft(c);
-              router.push('/courses/edit');
-            }}
-          />
-        </View>
-      ))}
+      <Text style={styles.heading}>추천 코스</Text>
+      {result.courses.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {result.courses.map((x, idx) => (
+            <Chip key={x.key} label={`코스 ${idx + 1}`} selected={idx === picked} onPress={() => setPicked(idx)} />
+          ))}
+        </ScrollView>
+      ) : null}
+      <View style={styles.card}>
+        <Text style={styles.title}>{c.title}</Text>
+        <Text style={styles.note}>
+          {c.stops.length}곳 · 총 도보 약 {c.legMinutes.reduce((a, b) => a + b, 0)}분 (추정)
+        </Text>
+        <StopList stops={c.stops} legMinutes={c.legMinutes} />
+      </View>
+      <Text style={styles.note}>고른 코스는 다음 화면에서 장소를 바꾸고 메뉴·금액을 넣은 뒤 저장해요.</Text>
+      <Button
+        title="이 코스 선택"
+        onPress={() => {
+          startDraft(c);
+          router.push('/courses/edit');
+        }}
+      />
       <Button title="조건 바꾸기" variant="text" onPress={() => router.back()} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  empty: { alignItems: 'center', gap: spacing.md, paddingTop: 80, paddingBottom: 120, paddingHorizontal: spacing.lg },
+  emptyIcon: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  emptyEmoji: { fontSize: 44 },
+  emptyTitle: { fontSize: fontSize.title, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  emptyText: { fontSize: 14, color: colors.textSub, textAlign: 'center', lineHeight: 20 },
+  heading: { fontSize: fontSize.heading, fontWeight: '800', color: colors.text },
+  tabs: { gap: spacing.sm },
+  card: {
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
     padding: spacing.lg,
     gap: spacing.md,
+    ...cardShadow,
   },
-  badge: { fontSize: fontSize.caption, fontWeight: '700', color: colors.primary },
   title: { fontSize: fontSize.title, fontWeight: '800', color: colors.text },
   note: { fontSize: fontSize.caption, color: colors.textSub },
 });

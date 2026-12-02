@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -6,10 +7,11 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { ActivityList } from '@/features/activity/components/ActivityList';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { cardShadow, colors, fontSize, radius, spacing } from '@/theme';
 import type { Couple, Invitation } from '@/types/model';
 
 import { useAcceptInvite, useCurrentCouple, useDisconnect, useInvite, useReconnect } from '../hooks/useCouple';
+import { josa } from '@/lib/josa';
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -38,13 +40,11 @@ export function CoupleScreen() {
       {couple ? <ActivityList coupleId={couple.id} title="최근 활동" /> : null}
       {!couple ? (
         <>
-          <View style={styles.card}>
-            <Text style={styles.title}>아직 연결 전이에요</Text>
-            <Text style={styles.sub}>
-              연결하면 고른 장소와 코스를 상대와 같이 보고 편집할 수 있어요. 내 보관함 전체가 보이지는 않아요.
-            </Text>
+          <View>
+            <Text style={styles.heading}>커플 연결</Text>
+            <Text style={styles.sub}>상대와 연결하면 공동 보관함을 쓸 수 있어요. 내 보관함 전체가 보이지는 않아요.</Text>
           </View>
-          <ConnectSection />
+          <ConnectSection autoCreate />
         </>
       ) : null}
     </Screen>
@@ -54,7 +54,7 @@ export function CoupleScreen() {
 function InvitationBox({ invitation }: { invitation: Invitation }) {
   return (
     <View style={styles.codeBox}>
-      <Text style={styles.code} selectable>
+      <Text style={styles.codeBrand} selectable>
         {invitation.code}
       </Text>
       <Text style={styles.sub}>{formatTime(invitation.expiresAt)}까지 쓸 수 있어요 (24시간)</Text>
@@ -71,44 +71,56 @@ function InvitationBox({ invitation }: { invitation: Invitation }) {
   );
 }
 
-function ConnectSection({ warning }: { warning?: string }) {
+// 내 초대 코드 + 상대 코드 입력 (Figma V3 커플 연결). autoCreate면 들어오자마자 내 코드를 만든다.
+function ConnectSection({ warning, autoCreate }: { warning?: string; autoCreate?: boolean }) {
+  const router = useRouter();
   const invite = useInvite();
   const accept = useAcceptInvite();
   const [code, setCode] = useState('');
+  const created = useRef(false);
+
+  useEffect(() => {
+    if (!autoCreate || created.current) return;
+    created.current = true;
+    invite.mutate({ purpose: 'CONNECT' });
+  }, [autoCreate, invite]);
 
   return (
     <>
       {warning ? <Text style={styles.warn}>{warning}</Text> : null}
-      <View style={styles.card}>
-        <Text style={styles.section}>내 코드를 상대에게 보내기</Text>
-        {invite.data ? <InvitationBox invitation={invite.data} /> : null}
+      <View style={[styles.card, styles.codeCard]}>
+        <Text style={styles.label}>내 초대 코드</Text>
+        {invite.data ? (
+          <InvitationBox invitation={invite.data} />
+        ) : invite.isPending ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <Button title="초대 코드 만들기" variant="secondary" onPress={() => invite.mutate({ purpose: 'CONNECT' })} />
+        )}
         <ErrorBanner error={invite.error} />
-        <Button
-          title={invite.data ? '새 코드 만들기' : '초대 코드 만들기'}
-          loading={invite.isPending}
-          onPress={() => invite.mutate({ purpose: 'CONNECT' })}
-        />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.section}>상대 코드 입력하기</Text>
-        <TextField
-          label="초대 코드"
-          value={code}
-          onChangeText={(t) => setCode(t.toUpperCase())}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          placeholder="예: AB7K2QXM"
-          maxLength={16}
-        />
-        <ErrorBanner error={accept.error} />
-        <Button
-          title="연결하기"
-          disabled={code.trim().length < 4}
-          loading={accept.isPending}
-          onPress={() => accept.mutate(code, { onSuccess: () => setCode('') })}
-        />
-      </View>
+      <Text style={styles.or}>또는</Text>
+
+      <TextField
+        label="상대 초대 코드 입력"
+        value={code}
+        onChangeText={(t) => setCode(t.toUpperCase())}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        placeholder="코드를 입력해요"
+        maxLength={16}
+      />
+      <ErrorBanner error={accept.error} />
+      <Button
+        title="연결하기"
+        disabled={code.trim().length < 4}
+        loading={accept.isPending}
+        onPress={() => accept.mutate(code, { onSuccess: () => setCode('') })}
+      />
+      {autoCreate ? (
+        <Button title="나중에 할게요 (개인으로 이용)" variant="text" onPress={() => router.back()} />
+      ) : null}
     </>
   );
 }
@@ -120,7 +132,7 @@ function Connected({ couple }: { couple: Couple }) {
   const confirm = () =>
     Alert.alert(
       '연결 해제',
-      `${name}와 연결을 해제할까요?\n\n· 30일 동안은 공동 기록을 읽기만 할 수 있어요.\n· 내가 공유한 장소·코스는 내 보관함에 따로 남아요.\n· 30일 안에 재연결하면 다시 같이 편집할 수 있어요.`,
+      `${josa(name, '와')} 연결을 해제할까요?\n\n· 30일 동안은 공동 기록을 읽기만 할 수 있어요.\n· 내가 공유한 장소·코스는 내 보관함에 따로 남아요.\n· 30일 안에 재연결하면 다시 같이 편집할 수 있어요.`,
       [
         { text: '취소', style: 'cancel' },
         { text: '해제', style: 'destructive', onPress: () => disconnect.mutate(couple.id) },
@@ -131,9 +143,9 @@ function Connected({ couple }: { couple: Couple }) {
     <>
       <View style={styles.card}>
         <Text style={styles.badge}>연결됨</Text>
-        <Text style={styles.title}>{name}와 연결되어 있어요</Text>
+        <Text style={styles.title}>{josa(name, '와')} 연결되어 있어요</Text>
         <Text style={styles.sub}>
-          보관함·코스 탭의 "우리" 쪽에서 공유한 장소와 코스를 같이 볼 수 있어요. 장소나 코스 상세에서 "공유하기"를 누르면 추가돼요.
+          보관함·코스 탭의 ‘공동’에서 공유한 장소와 코스를 같이 볼 수 있어요. 장소나 코스 상세에서 ‘공유하기’를 누르면 추가돼요.
         </Text>
       </View>
       <ErrorBanner error={disconnect.error} />
@@ -161,7 +173,7 @@ function Grace({ couple }: { couple: Couple }) {
       {couple.canReconnect ? (
         <>
           <View style={styles.card}>
-            <Text style={styles.section}>{name}와 재연결하기</Text>
+            <Text style={styles.section}>{josa(name, '와')} 재연결하기</Text>
             <Text style={styles.sub}>한 사람이 재연결 코드를 만들고, 다른 사람이 입력하면 돼요.</Text>
             {invite.data ? <InvitationBox invitation={invite.data} /> : null}
             <ErrorBanner error={invite.error} />
@@ -190,7 +202,7 @@ function Grace({ couple }: { couple: Couple }) {
         </>
       ) : null}
 
-      <ConnectSection warning={`다른 사람과 새로 연결하면 ${name}와의 공동 기록은 바로 종료되고 각자 사본으로 남아요.`} />
+      <ConnectSection warning={`다른 사람과 새로 연결하면 ${josa(name, '와')}의 공동 기록은 바로 종료되고 각자 사본으로 남아요.`} />
     </>
   );
 }
@@ -215,6 +227,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   graceBadge: { color: colors.warning, backgroundColor: colors.surface },
-  codeBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  codeBox: { gap: spacing.sm },
+  codeCard: { borderWidth: 1, borderColor: colors.line, ...cardShadow },
+  codeBrand: { fontSize: 32, fontWeight: '800', letterSpacing: 2, color: colors.primary },
+  label: { fontSize: fontSize.caption, color: colors.textSub },
+  heading: { fontSize: fontSize.heading, fontWeight: '800', color: colors.text, marginBottom: spacing.xs },
+  or: { fontSize: fontSize.caption, color: colors.textSub, textAlign: 'center' },
   code: { fontSize: 32, fontWeight: '800', letterSpacing: 4, color: colors.text },
 });

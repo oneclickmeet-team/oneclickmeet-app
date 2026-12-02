@@ -20,6 +20,7 @@ import type {
   SrvMenuInput,
   SrvPlaceSnapshot,
   SrvRecommendation,
+  SrvSavedPlace,
   SrvSharedCourse,
   SrvUpdateCourse,
   SrvUpdateSharedCourse,
@@ -27,20 +28,25 @@ import type {
 
 // ---- 변환
 
-/** 서버 메뉴 가격은 필수(0 이상)다. 앱에서 금액을 비워 두면 0으로 보낸다. */
+/** 금액을 비웠으면 null을 보낸다(0원과 구분). 키는 꼭 있어야 한다. */
 const toMenuInput = (i: CourseItemInput, menuId: number | null = null): SrvMenuInput => ({
   menuId,
   menuName: i.name.trim(),
-  price: i.twoPersonAmount ?? 0,
+  price: i.twoPersonAmount ?? null,
   selected: i.isChecked,
 });
 
-function toAmount(total: number, placesWithout: number, anySelected: boolean): AmountSummaryModel {
+function toAmount(
+  total: number,
+  placesWithout: number,
+  anySelected: boolean,
+  checkedWithoutAmount: number,
+): AmountSummaryModel {
   return {
     knownTotal: total,
     placesWithoutChecked: placesWithout,
-    checkedWithoutAmount: 0,
-    status: !anySelected ? 'EMPTY' : placesWithout > 0 ? 'PARTIAL' : 'COMPLETE',
+    checkedWithoutAmount,
+    status: !anySelected ? 'EMPTY' : placesWithout > 0 || checkedWithoutAmount > 0 ? 'PARTIAL' : 'COMPLETE',
   };
 }
 
@@ -74,9 +80,15 @@ export function srvToCourse(c: SrvCourse | SrvSharedCourse, id: number): Course 
     title: c.courseName,
     places: placesOf(c.places),
     legMinutes: legsOf(c.places),
-    amount: toAmount(c.selectedTotalPrice, c.placesWithoutSelectedMenusCount, anySelected),
-    // 서버 코스 상세는 공유 여부를 알려 주지 않는다.
+    amount: toAmount(
+      c.selectedTotalPrice,
+      c.placesWithoutSelectedMenusCount,
+      anySelected,
+      c.places.reduce((n, p) => n + p.menuList.filter((m) => m.selected && m.price === null).length, 0),
+    ),
+    // 서버는 공유 여부(isShared)만 알려 주고 공동 코스 ID는 안 준다.
     sharedCourseId: null,
+    shared: c.isShared,
     createdAt: c.createdAt,
   };
 }
@@ -197,7 +209,7 @@ export function applyOperations(course: Course, ops: CourseEditOperation[]): Edi
         hit.place.menus[hit.index] = {
           ...m,
           ...(op.name !== undefined ? { menuName: op.name.trim() } : {}),
-          ...(op.twoPersonAmount !== undefined ? { price: op.twoPersonAmount ?? 0 } : {}),
+          ...(op.twoPersonAmount !== undefined ? { price: op.twoPersonAmount ?? null } : {}),
           ...(op.isChecked !== undefined ? { selected: op.isChecked } : {}),
         };
         break;
@@ -264,7 +276,7 @@ function toSharedPatch(original: Course, s: EditState, structureVersion: number 
       const changed =
         !before ||
         before.name !== m.menuName ||
-        (before.twoPersonAmount ?? 0) !== m.price ||
+        (before.twoPersonAmount ?? null) !== m.price ||
         before.isChecked !== m.selected;
       if (changed) upserts.push({ ...ref, ...m });
     }
@@ -331,7 +343,7 @@ export const srvCourses = {
           title: c.courseName,
           placeCount: c.placeCount,
           amount: null,
-          shared: false,
+          shared: c.isShared ?? false,
           createdAt: c.createdAt,
         })),
       hasNext: res.hasNext,
@@ -359,7 +371,16 @@ export const srvCourses = {
   },
 
   async sharedPatch(sharedId: number, current: Course, structureVersion: number | null, ops: CourseEditOperation[]) {
-    const body = toSharedPatch(current, applyOperations(current, ops), structureVersion);
+    const state = applyOperations(current, ops);
+    // 공동 코스에는 보관함 장소만 넣을 수 있다. 근처 검색에서 고른 장소는 내 보관함에 먼저 저장한다.
+    for (const p of state.places) {
+      const snap = p.snapshot;
+      if (p.coursePlaceId === null && snap && !snap.savedPlaceId && snap.candidate) {
+        const saved = await apiRequest<SrvSavedPlace>('/saved-places', { method: 'POST', body: snap.candidate });
+        p.snapshot = { ...snap, savedPlaceId: saved.savedPlaceId };
+      }
+    }
+    const body = toSharedPatch(current, state, structureVersion);
     await apiRequest(`/shared-courses/${sharedId}`, { method: 'PATCH', idempotent: true, body });
   },
 };

@@ -29,6 +29,11 @@ export const authApi = {
     return srvMembers.kakaoLogin(kakaoToken);
   },
 
+  /** 실서버 로컬 시연용: 이름으로 데모 회원 로그인 */
+  async demoLogin(name: string): Promise<Session> {
+    return srvMembers.demoLogin(name.trim());
+  },
+
   /** 실서버 개발용: 접근 토큰으로 로그인 */
   async tokenLogin(accessToken: string, refreshToken: string): Promise<Session> {
     return srvMembers.tokenLogin(accessToken.trim(), refreshToken.trim());

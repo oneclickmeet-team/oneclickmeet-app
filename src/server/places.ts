@@ -1,4 +1,6 @@
 // 실서버: 장소 검색·인식·보관함 (/places/search, /places/resolve/*, /saved-places)
+import { File } from 'expo-file-system';
+
 import { apiRequest } from '@/lib/apiClient';
 import { UnsupportedError } from '@/lib/problem';
 import { REGIONS } from '@/lib/regions';
@@ -16,6 +18,8 @@ import type {
   SrvSavedPlace,
   SrvSavePlace,
 } from '@/types/server';
+
+import { srvShared } from './couples';
 
 export function srvToCandidate(c: SrvCandidate | SrvResolvedCandidate): Candidate {
   const resolved = 'matchType' in c ? c : null;
@@ -49,12 +53,15 @@ export function srvToPlace(p: SrvSavedPlace): Place {
     id: p.savedPlaceId as PlaceId,
     name: p.name,
     address: p.roadAddress || p.address || null,
+    jibunAddress: p.address || null,
     coords: { latitude: p.lat, longitude: p.lng },
     sourceUrl: p.placeUrl,
-    // 서버에는 장소 공유가 아직 없다.
+    // 목록 응답에는 공유 여부가 없다. 상세(get)에서만 채운다.
     sharedPlaceId: null,
     providerPlaceId: p.providerPlaceId,
     tags: p.tags ?? [],
+    category: p.category,
+    favorite: p.favorite ?? false,
     createdAt: p.savedAt,
   };
 }
@@ -118,8 +125,15 @@ export const srvPlaces = {
 
   async resolveImage(image: { uri: string; mimeType: string; fileName: string }): Promise<Recognition> {
     const form = new FormData();
-    // React Native의 FormData 파일 형식 { uri, name, type }
-    form.append('image', { uri: image.uri, name: image.fileName, type: image.mimeType } as unknown as Blob);
+    const uri = /^[a-z]+:\/\//i.test(image.uri) ? image.uri : `file://${image.uri}`;
+    // 앱의 fetch는 Expo fetch라 RN식 { uri, name, type }을 못 보낸다("Unsupported FormDataPart").
+    // name·type·bytes()를 가진 객체로 넣으면 파일 내용을 읽어 multipart로 보낸다.
+    const file = new File(uri);
+    form.append('image', {
+      name: image.fileName,
+      type: image.mimeType,
+      bytes: () => file.bytes(),
+    } as unknown as Blob);
     const res = await apiRequest<SrvResolve>('/places/resolve/image', {
       method: 'POST',
       body: form,
@@ -168,11 +182,20 @@ export const srvPlaces = {
   },
 
   async get(id: PlaceId): Promise<Place> {
-    return srvToPlace(await apiRequest<SrvSavedPlace>(`/saved-places/${id}`));
+    const place = srvToPlace(await apiRequest<SrvSavedPlace>(`/saved-places/${id}`));
+    // 보관함 응답에는 공유 여부가 없어서 공동 보관함 목록과 맞춰 본다.
+    return { ...place, sharedPlaceId: await srvShared.sharedIdOf(place.providerPlaceId) };
   },
 
   async remove(id: PlaceId): Promise<void> {
     await apiRequest<void>(`/saved-places/${id}`, { method: 'DELETE' });
+  },
+
+  async setFavorite(id: PlaceId, favorite: boolean): Promise<Place> {
+    const place = srvToPlace(
+      await apiRequest<SrvSavedPlace>(`/saved-places/${id}/favorite`, { method: 'PUT', body: { favorite } }),
+    );
+    return { ...place, sharedPlaceId: await srvShared.sharedIdOf(place.providerPlaceId) };
   },
 
   /** 보관함 장소 기준 반경 1km 후보(가까운 순) */

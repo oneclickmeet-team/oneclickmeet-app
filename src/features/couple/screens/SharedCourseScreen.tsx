@@ -15,6 +15,7 @@ import type { SharedCourse } from '@/types/model';
 import { GraceBanner } from '../components/GraceBanner';
 import { confirmUnshare } from '../components/unshareConfirm';
 import { useCurrentCouple, useEditSharedCourse, useSharedCourse, useUnshareCourse } from '../hooks/useCouple';
+import { josa } from '@/lib/josa';
 
 const toId = <T,>(v: string | undefined) => (Number(v) > 0 ? (Number(v) as T) : null);
 
@@ -67,7 +68,7 @@ function SharedCourseView({ shared, coupleId, id }: { shared: SharedCourse; coup
           {shared.readOnly ? <GraceBanner daysLeft={couple?.id === coupleId ? couple.graceDaysLeft : null} /> : null}
           <View style={styles.who}>
             <Text style={styles.whoText}>
-              {shared.sharedByMe === null ? `${partner}와 함께 보는 코스` : shared.sharedByMe ? '내가 공유한 코스' : `${partner}가 공유한 코스`}
+              {shared.sharedByMe === null ? `${josa(partner, '와')} 함께 보는 코스` : shared.sharedByMe ? '내가 공유한 코스' : `${josa(partner, '가')} 공유한 코스`}
               {shared.readOnly ? '' : ' · 둘 다 편집할 수 있어요'}
             </Text>
           </View>
@@ -100,6 +101,7 @@ function SharedCourseView({ shared, coupleId, id }: { shared: SharedCourse; coup
                       { coupleId, id, scope },
                       { onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/course')) },
                     ),
+                    isMock,
                   )
                 }
               />

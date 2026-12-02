@@ -114,34 +114,25 @@ export const coupleApi = {
   },
 };
 
-const EMPTY_SHARED: SharedPage<SharedPlace> = {
-  items: [],
-  hasNext: false,
-  next: null,
-  readOnly: false,
-  status: 'ACTIVE',
-  graceExpiresAt: null,
-};
-
 export const sharedApi = {
-  // S01: 실서버에는 공동 장소가 없다. 빈 목록을 준다(화면에서 탭을 숨긴다).
+  // S01: 실서버는 지금 관계의 공동 장소(/couples/me/places)
   async places(coupleId: CoupleId, cursor: PageParam = null): Promise<SharedPage<SharedPlace>> {
-    if (!isMockMode()) return EMPTY_SHARED;
+    if (!isMockMode()) return srvShared.places(cursor);
     return toSharedPage(await mockShared.places(coupleId, mockPage(cursor)), toSharedPlace);
   },
   // S02
   async sharePlace(coupleId: CoupleId, placeId: PlaceId): Promise<SharedPlace> {
-    if (!isMockMode()) return srvShared.placeUnsupported();
+    if (!isMockMode()) return srvShared.sharePlace(placeId);
     return toSharedPlace(await mockShared.sharePlace(coupleId, placeId));
   },
   // S03
   async place(coupleId: CoupleId, id: SharedPlaceId): Promise<SharedPlace> {
-    if (!isMockMode()) return srvShared.placeUnsupported();
+    if (!isMockMode()) return srvShared.place(id);
     return toSharedPlace(await mockShared.place(coupleId, id));
   },
   // S04: scope는 필수, 기본값 없음(TRD 10.2)
   async unsharePlace(coupleId: CoupleId, id: SharedPlaceId, scope: UnshareScope): Promise<void> {
-    if (!isMockMode()) return srvShared.placeUnsupported();
+    if (!isMockMode()) return srvShared.unsharePlace(id);
     return mockShared.unsharePlace(coupleId, id, scope);
   },
   // S05: 실서버는 지금 관계의 공동 코스(/couples/me/courses)

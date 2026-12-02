@@ -57,7 +57,13 @@ export function NearbyPicker({
         emptyText="근처에서 찾은 장소가 없어요."
         onSave={(c) =>
           c.coords &&
-          onPick({ name: c.name, address: c.address, coords: c.coords, providerPlaceId: c.server?.providerPlaceId ?? null })
+          onPick({
+            name: c.name,
+            address: c.address,
+            coords: c.coords,
+            providerPlaceId: c.server?.providerPlaceId ?? null,
+            candidate: c.server ?? null,
+          })
         }
       />
       <Button title="닫기" variant="text" onPress={onClose} />

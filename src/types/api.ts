@@ -142,6 +142,8 @@ export interface PlaceResponse {
   sourceSharedPlaceId: number | null;
   /** 없으면 [] */
   tags: PlaceTag[];
+  /** 개인 하트. 없으면 false */
+  favorite?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -172,6 +174,8 @@ export interface PlaceSnapshot {
   providerPlaceId?: string | null;
   /** 실서버 전용(내 보관함 장소 ID). 공동 코스에 장소를 더할 때 필요하다 */
   savedPlaceId?: number | null;
+  /** 실서버 전용: 근처 검색 원본. 공동 코스에 넣기 전에 보관함에 저장하는 데 쓴다 */
+  candidate?: import('./server').SrvCandidate | null;
 }
 
 export interface WalkingLeg {
@@ -349,7 +353,7 @@ export type UnshareScope = 'SHARED_ONLY' | 'PERSONAL_AND_SHARED';
 
 // 11.1 비공개 메모 (N01~N05). targetId는 PLACE면 placeId, COURSE면 courseId(본문 ID)
 /** SHARED_COURSE는 실서버 전용(공동 코스에 다는 내 메모). mock은 COURSE 본문 ID를 쓴다 */
-export type MemoTargetType = 'PLACE' | 'COURSE' | 'SHARED_COURSE';
+export type MemoTargetType = 'PLACE' | 'SHARED_PLACE' | 'COURSE' | 'SHARED_COURSE';
 
 export interface MemoResponse {
   memoId: number;

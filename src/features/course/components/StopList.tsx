@@ -25,9 +25,12 @@ export function StopList({ stops, legMinutes, renderBody, renderActions }: StopL
             <Text style={styles.order}>{i + 1}</Text>
             <View style={styles.info}>
               <Text style={styles.name}>{s.name}</Text>
-              <Text style={styles.sub} numberOfLines={1}>
-                {s.address ?? '주소 없음'}
-              </Text>
+              {/* 공동 코스 응답에는 주소가 없다. 빈 줄 대신 아예 숨긴다. */}
+              {s.address ? (
+                <Text style={styles.sub} numberOfLines={1}>
+                  {s.address}
+                </Text>
+              ) : null}
               {renderBody ? renderBody(i) : null}
               {renderActions ? <View style={styles.actions}>{renderActions(i)}</View> : null}
             </View>

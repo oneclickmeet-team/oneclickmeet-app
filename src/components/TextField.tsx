@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   label: { fontSize: fontSize.caption, fontWeight: '700', color: colors.textSub },
   input: {
-    minHeight: 48,
+    minHeight: 50,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,

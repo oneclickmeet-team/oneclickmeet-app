@@ -81,6 +81,8 @@ export interface SrvSavedPlace extends SrvCandidate {
   savedPlaceId: number;
   savedAt: string;
   tags: SrvTag[];
+  /** 개인 하트(#113). 기본 false */
+  favorite?: boolean;
 }
 
 export interface SrvNearby {
@@ -128,7 +130,8 @@ export interface SrvMenuInput {
   /** 새 메뉴는 null. 키는 꼭 있어야 한다. */
   menuId: number | null;
   menuName: string;
-  price: number;
+  /** 금액을 비웠으면 null, 0원이면 0 */
+  price: number | null;
   selected: boolean;
 }
 
@@ -157,7 +160,7 @@ export interface SrvUpdateCourse {
 export interface SrvMenu {
   menuId: number;
   menuName: string;
-  price: number;
+  price: number | null;
   selected: boolean;
   updatedAt: string;
 }
@@ -185,6 +188,8 @@ export interface SrvCourse {
   walkingTimeSource: string;
   createdAt: string;
   updatedAt: string;
+  /** 개인 코스 상세만: 지금 관계에서 공동 코스로 공유돼 있는지 (#108) */
+  isShared?: boolean;
 }
 
 export interface SrvCourseListItem {
@@ -193,6 +198,8 @@ export interface SrvCourseListItem {
   placeCount: number;
   originSharedCourseId: number | null;
   createdAt: string;
+  /** 지금 관계에서 공유돼 있는지 (#110) */
+  isShared?: boolean;
 }
 
 export interface SrvPartner {
@@ -208,6 +215,24 @@ export interface SrvSharedCourse extends Omit<SrvCourse, 'courseId'> {
   graceEndsAt: string | null;
   structureVersion: number;
   lastEditedBy: SrvPartner | null;
+  /** 처음 공유한 사람 (#109) */
+  sharedBy?: SrvPartner | null;
+}
+
+// 공동 장소 (/saved-places/{id}/share, /couples/me/places)
+export interface SrvSharedPlace extends SrvCandidate {
+  sharedPlaceId: number;
+  tags: SrvTag[];
+  sharedAt: string;
+  /** 최초 공유자(#111). 알 수 없으면 null */
+  sharedBy?: SrvPartner | null;
+}
+
+export interface SrvSharedPlaceList extends SrvCursorPage<SrvSharedPlace> {
+  coupleId: number;
+  relationshipStatus: SrvCoupleStatus;
+  readOnly: boolean;
+  graceEndsAt: string | null;
 }
 
 export interface SrvSharedCourseList extends SrvCursorPage<{

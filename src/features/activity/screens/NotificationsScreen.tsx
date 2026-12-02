@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 
 import { Button } from '@/components/Button';
 import { ErrorBanner } from '@/components/ErrorBanner';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { cardShadow, colors, fontSize, radius, spacing } from '@/theme';
 import type { NotificationItem } from '@/types/model';
 
 import { useMarkRead, useNotifications } from '../hooks/useActivity';
@@ -62,6 +62,9 @@ export function NotificationsScreen() {
         </Pressable>
       )}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+      ListFooterComponent={
+        items.length > 0 ? <Text style={styles.foot}>공유 취소·삭제는 되돌릴 수 없어서 기록이 남아요</Text> : null
+      }
       ListEmptyComponent={
         list.isPending ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.empty}>알림이 없어요.</Text>
       }
@@ -90,8 +93,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: spacing.lg,
+    ...cardShadow,
   },
-  unread: { backgroundColor: colors.primarySoft },
+  foot: { fontSize: fontSize.caption, color: colors.textSub, marginTop: spacing.lg },
+  unread: {},
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
   body: { flex: 1, gap: 2 },
   message: { fontSize: fontSize.body, color: colors.text, fontWeight: '600' },

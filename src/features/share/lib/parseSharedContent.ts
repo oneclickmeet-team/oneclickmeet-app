@@ -30,7 +30,9 @@ function parseNaverMap(text: string): SharedContent | null {
 export function parseSharedContent(intent: ShareIntent): SharedContent {
   const image = intent.files?.find((f) => f.mimeType?.startsWith('image/'));
   if (image) {
-    return { kind: 'image', uri: image.path, mimeType: image.mimeType, fileName: image.fileName };
+    // 안드로이드 공유는 path가 '/data/...'처럼 scheme 없이 온다. 업로드하려면 file://가 있어야 한다.
+    const uri = /^[a-z]+:\/\//i.test(image.path) ? image.path : `file://${image.path}`;
+    return { kind: 'image', uri, mimeType: image.mimeType, fileName: image.fileName };
   }
 
   const text = intent.text?.trim() ?? '';

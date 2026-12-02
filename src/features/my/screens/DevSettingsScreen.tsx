@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -27,6 +28,15 @@ export function DevSettingsScreen() {
   const setSession = useAuthStore((s) => s.setSession);
   const [token, setToken] = useState('');
   const [refresh, setRefresh] = useState('');
+  const router = useRouter();
+  const [demoName, setDemoName] = useState('');
+  const demoLogin = useMutation({
+    mutationFn: () => authApi.demoLogin(demoName),
+    onSuccess: (session) => {
+      setSession(session);
+      router.replace('/');
+    },
+  });
   const tokenLogin = useMutation({
     mutationFn: () => authApi.tokenLogin(token, refresh),
     onSuccess: (session) => {
@@ -72,7 +82,9 @@ export function DevSettingsScreen() {
       const res = await fetch(`${draftUrl.trim().replace(/\/+$/, '')}/members/me`, {
         signal: controller.signal,
       });
-      setResult({ ok: true, message: `연결됨 (HTTP ${res.status})` });
+      // 연결되면 주소도 바로 저장한다(주소 저장 버튼을 깜빡하는 일이 잦았음).
+      setApiBaseUrl(draftUrl.trim().replace(/\/+$/, ''));
+      setResult({ ok: true, message: `연결됨 (HTTP ${res.status}) · 주소 저장함` });
     } catch {
       setResult({
         ok: false,
@@ -113,6 +125,24 @@ export function DevSettingsScreen() {
           <Button title="상대가 최근 공동 기록에 첨언" variant="secondary" onPress={() => runPartner(partnerCommentOnLatest)} />
           <Button title="연결 해제 유예 바로 끝내기" variant="text" onPress={() => runPartner(mockPartner.expireGrace)} />
           {partnerMsg ? <Text style={styles.result} selectable>{partnerMsg}</Text> : null}
+        </View>
+      ) : null}
+
+      {!useMock && status !== 'signedIn' ? (
+        <View style={styles.card}>
+          <Text style={styles.title}>데모 계정으로 로그인 (로컬 시연용)</Text>
+          <Text style={styles.desc}>
+            카카오 계정이 하나뿐일 때 두 번째 사람으로 써요. 같은 이름이면 같은 계정이에요. 서버를 local 프로필로 켰을
+            때만 돼요.
+          </Text>
+          <TextField label="이름" value={demoName} onChangeText={setDemoName} maxLength={20} placeholder="예: 지민" />
+          <ErrorBanner error={demoLogin.error} />
+          <Button
+            title="데모 계정으로 로그인"
+            disabled={!demoName.trim()}
+            loading={demoLogin.isPending}
+            onPress={() => demoLogin.mutate()}
+          />
         </View>
       ) : null}
 

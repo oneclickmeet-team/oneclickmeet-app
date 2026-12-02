@@ -34,6 +34,7 @@ export function toPlace(res: PlaceResponse): Place {
     sharedPlaceId: res.sharedPlaceId === null ? null : (res.sharedPlaceId as SharedPlaceId),
     providerPlaceId: null,
     tags: res.tags ?? [],
+    favorite: res.favorite ?? false,
     createdAt: res.createdAt,
   };
 }
@@ -149,6 +150,11 @@ export const placeApi = {
   async remove(id: PlaceId): Promise<void> {
     if (!isMockMode()) return srvPlaces.remove(id);
     return mockPlaces.remove(id);
+  },
+
+  async setFavorite(id: PlaceId, favorite: boolean): Promise<Place> {
+    if (!isMockMode()) return srvPlaces.setFavorite(id, favorite);
+    return toPlace(await mockPlaces.setFavorite(id, favorite));
   },
 
   /** 실서버 전용: 보관함 장소 기준 주변 후보 */

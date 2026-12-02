@@ -9,11 +9,12 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { SegmentTabs } from '@/components/SegmentTabs';
 import { GraceBanner } from '@/features/couple/components/GraceBanner';
 import { useCurrentCouple, useSharedCourses } from '@/features/couple/hooks/useCouple';
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { cardShadow, colors, fontSize, radius, spacing } from '@/theme';
 
 import { useCourseList } from '../hooks/useCourses';
 import { amountText } from './CourseDetailScreen';
 import type { Couple } from '@/types/model';
+import { josa } from '@/lib/josa';
 
 type Tab = 'mine' | 'ours';
 
@@ -26,8 +27,8 @@ export function CourseTabScreen() {
       value={tab}
       onChange={setTab}
       options={[
-        { value: 'mine', label: '내 코스' },
-        { value: 'ours', label: `${couple.partner?.name ?? '상대'}와 우리` },
+        { value: 'mine', label: '개인' },
+        { value: 'ours', label: '공동' },
       ]}
     />
   ) : null;
@@ -66,7 +67,7 @@ function OurCourses({ couple, tabs }: { couple: Couple; tabs: ReactNode }) {
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
         >
           {item.sharedByMe !== null ? (
-            <Text style={styles.sub}>{item.sharedByMe ? '내가 공유' : `${name}가 공유`}</Text>
+            <Text style={styles.sub}>{item.sharedByMe ? '내가 공유' : `${josa(name, '가')} 공유`}</Text>
           ) : null}
           <Text style={styles.title}>{item.course.title}</Text>
           <Text style={styles.sub}>
@@ -79,7 +80,7 @@ function OurCourses({ couple, tabs }: { couple: Couple; tabs: ReactNode }) {
         list.isPending ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
-          <Text style={styles.empty}>아직 같이 보는 코스가 없어요.{'\n'}코스 상세에서 "{name}와 공유하기"를 눌러 보세요.</Text>
+          <Text style={styles.empty}>아직 같이 보는 코스가 없어요.{'\n'}코스 상세에서 ‘{josa(name, '와')} 공유하기’를 눌러 보세요.</Text>
         )
       }
       onEndReached={() => {
@@ -110,8 +111,9 @@ function MyCourses({ tabs }: { tabs: ReactNode }) {
           <View style={styles.header}>
             <Text style={styles.heading}>코스</Text>
             {tabs}
-            <Button title="코스 추천받기" onPress={() => router.push('/courses/builder')} />
+            <Button title="새 코스 만들기" onPress={() => router.push('/courses/builder')} />
             <ErrorBanner error={list.error} />
+            {courses.length > 0 ? <Text style={styles.section}>저장한 개인 코스</Text> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -122,7 +124,8 @@ function MyCourses({ tabs }: { tabs: ReactNode }) {
           >
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.sub}>
-              {item.placeCount}곳{item.amount ? ` · ${amountText(item.amount)}` : ''}
+              {item.placeCount}곳 · {item.shared ? '공유한 코스' : '나만 보여요'}
+              {item.amount ? ` · ${amountText(item.amount)}` : ''}
             </Text>
           </Pressable>
         )}
@@ -153,9 +156,10 @@ const styles = StyleSheet.create({
   content: { padding: spacing.xl },
   header: { gap: spacing.md, marginBottom: spacing.md },
   heading: { fontSize: fontSize.heading, fontWeight: '800', color: colors.text },
-  row: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.xs },
+  section: { fontSize: fontSize.title, fontWeight: '800', color: colors.text, marginTop: spacing.sm },
+  row: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm, ...cardShadow },
   title: { fontSize: fontSize.body, fontWeight: '700', color: colors.text },
-  sub: { fontSize: fontSize.caption, color: colors.textSub },
+  sub: { fontSize: 14, color: colors.textSub },
   empty: {
     fontSize: fontSize.body,
     color: colors.textSub,

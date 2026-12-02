@@ -62,6 +62,7 @@ const toPlaceWithItems = (p: DraftPlace): PlaceWithItems => ({
   longitude: p.coords.longitude,
   providerPlaceId: p.providerPlaceId ?? null,
   savedPlaceId: p.savedPlaceId ?? null,
+  candidate: p.candidate ?? null,
   items: p.items.map(toItemInput),
 });
 

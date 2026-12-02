@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ErrorBanner } from '@/components/ErrorBanner';
@@ -14,8 +14,11 @@ import { colors, fontSize, radius, spacing } from '@/theme';
 import type { PlaceId } from '@/types/ids';
 import type { Place } from '@/types/model';
 
+import { Heart } from '../components/PlaceRow';
 import { TagChips } from '../components/TagChips';
-import { useDeletePlace, usePlace, useUpdatePlace } from '../hooks/usePlaces';
+import { useDeletePlace, usePlace, useToggleFavorite, useUpdatePlace } from '../hooks/usePlaces';
+import { KIND_LABEL, areaOf, kindOf } from '../lib/kind';
+import { josa } from '@/lib/josa';
 
 function formatDate(iso: string) {
   const d = new Date(iso);
@@ -28,7 +31,6 @@ export function PlaceDetailScreen() {
   const placeId = Number(id) > 0 ? (Number(id) as PlaceId) : null;
   const place = usePlace(placeId);
   const remove = useDeletePlace();
-  const isMock = useIsMock();
 
   const confirmDelete = () => {
     if (!placeId) return;
@@ -69,16 +71,22 @@ export function PlaceDetailScreen() {
       <InfoCard place={p} />
 
       {p.sourceUrl ? (
-        <Button
-          title="원본 링크 열기"
-          variant="secondary"
-          onPress={() => void Linking.openURL(p.sourceUrl!)}
-        />
+        <Pressable style={styles.card} onPress={() => void Linking.openURL(p.sourceUrl!)} accessibilityRole="link">
+          <Text style={styles.cardTitle}>원본 링크</Text>
+          <Text style={styles.link} numberOfLines={1}>
+            {p.sourceUrl.replace(/^https?:\/\/(www\.)?/, '')}
+          </Text>
+        </Pressable>
       ) : null}
 
+      <MemoSection targetType="PLACE" targetId={p.id} />
       <ShareBox placeId={p.id} sharedPlaceId={p.sharedPlaceId} />
-      {/* 실서버는 장소 메모를 아직 받지 않는다. */}
-      {isMock ? <MemoSection targetType="PLACE" targetId={p.id} /> : null}
+      {p.coords ? (
+        <Button
+          title="이 장소로 코스 추천"
+          onPress={() => router.push({ pathname: '/courses/builder', params: { placeId: String(p.id) } })}
+        />
+      ) : null}
 
       <ErrorBanner error={remove.error} />
       <Button title="보관함에서 삭제" variant="text" loading={remove.isPending} onPress={confirmDelete} />
@@ -91,6 +99,7 @@ function InfoCard({ place: p }: { place: Place }) {
   const update = useUpdatePlace(p.id);
   // 실서버에는 보관함 장소 수정 API가 없다.
   const canEdit = useIsMock();
+  const favorite = useToggleFavorite();
   const [draft, setDraft] = useState<{ name: string; address: string } | null>(null);
   const nameInvalid = draft !== null && (draft.name.trim().length === 0 || draft.name.length > 255);
 
@@ -135,15 +144,20 @@ function InfoCard({ place: p }: { place: Place }) {
     );
   }
 
+  const kind = kindOf(p);
+  const head = [kind === 'ETC' ? null : KIND_LABEL[kind], areaOf(p.jibunAddress ?? p.address)].filter(Boolean).join(' · ');
+  const toggle = () => favorite.mutate({ id: p.id, favorite: !p.favorite });
   return (
-    <View style={styles.card}>
+    <View style={styles.head}>
       <View style={styles.editRow}>
         <Text style={[styles.name, { flex: 1 }]}>{p.name}</Text>
+        <Heart on={p.favorite} onPress={toggle} size={26} />
         {canEdit ? (
           <MiniButton label="수정" onPress={() => setDraft({ name: p.name, address: p.address ?? '' })} />
         ) : null}
       </View>
-      <Text style={styles.sub}>{p.address ?? '주소 없음'}</Text>
+      {head ? <Text style={styles.sub}>{head}</Text> : null}
+      <Text style={styles.meta}>{p.address ?? '주소 없음'}</Text>
       <TagChips tags={p.tags} />
       {p.coords ? null : (
         <Text style={styles.warn}>위치 정보가 없어서 코스 추천 기준 장소로는 쓸 수 없어요.</Text>
@@ -158,15 +172,13 @@ function ShareBox({ placeId, sharedPlaceId }: { placeId: Place['id']; sharedPlac
   const router = useRouter();
   const { couple } = useCurrentCouple();
   const share = useSharePlace();
-  // 실서버에는 장소 공유가 아직 없다(코스 공유만 있다).
-  const isMock = useIsMock();
-  if (!couple || !isMock) return null;
+  if (!couple) return null;
   const name = couple.partner?.name ?? '상대';
 
   if (sharedPlaceId !== null) {
     return (
       <View style={styles.shareBox}>
-        <Text style={styles.shareText}>{name}와 공유 중이에요.</Text>
+        <Text style={styles.shareText}>{josa(name, '와')} 공유 중이에요.</Text>
         <Button
           title="우리 보관함에서 보기"
           variant="secondary"
@@ -180,7 +192,7 @@ function ShareBox({ placeId, sharedPlaceId }: { placeId: Place['id']; sharedPlac
     <>
       <ErrorBanner error={share.error} />
       <Button
-        title={`${name}와 공유하기`}
+        title={`${josa(name, '와')} 공유하기`}
         variant="secondary"
         loading={share.isPending}
         onPress={() => share.mutate({ coupleId: couple.id, placeId })}
@@ -197,6 +209,9 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
+  head: { gap: spacing.sm },
+  cardTitle: { fontSize: fontSize.body, fontWeight: '700', color: colors.text },
+  link: { fontSize: 14, color: colors.textSub },
   name: { fontSize: fontSize.heading, fontWeight: '800', color: colors.text },
   sub: { fontSize: fontSize.body, color: colors.textSub },
   warn: { fontSize: fontSize.caption, color: colors.warning },

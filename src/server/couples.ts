@@ -1,15 +1,57 @@
 // 실서버: 커플 연결과 공동 코스 (/couples/*, /couple-invitations, /couple-connections, /shared-courses)
-// 서버에는 장소 공유(공동 장소)가 아직 없다.
+// 공동 장소는 공유(POST /saved-places/{id}/share)와 목록(/couples/me/places)만 있다. 단건 조회·공유 취소는 없다.
 import { apiRequest } from '@/lib/apiClient';
-import { UnsupportedError } from '@/lib/problem';
+import { useAuthStore } from '@/stores/authStore';
 import type { CourseEditOperation } from '@/types/api';
-import type { CoupleId, CourseId, MemberId, SharedCourseId } from '@/types/ids';
-import type { Couple, Course, CoupleStatusModel, Invitation, PageParam, SharedCourse, SharedPage } from '@/types/model';
-import type { SrvCouple, SrvCoupleStatus, SrvInvitation, SrvSharedCourse, SrvSharedCourseList } from '@/types/server';
+import type { CoupleId, CourseId, MemberId, PlaceId, SharedCourseId, SharedPlaceId } from '@/types/ids';
+import type {
+  Couple,
+  Course,
+  CoupleStatusModel,
+  Invitation,
+  PageParam,
+  SharedCourse,
+  SharedPage,
+  SharedPlace,
+} from '@/types/model';
+import type {
+  SrvCouple,
+  SrvCoupleStatus,
+  SrvInvitation,
+  SrvSharedCourse,
+  SrvSharedCourseList,
+  SrvSharedPlace,
+  SrvSharedPlaceList,
+} from '@/types/server';
 
 import { srvCourses, srvToCourse } from './courses';
 
-export const PLACE_SHARE_PENDING = '장소 공유는 아직 서버에서 지원하지 않아요. 코스 공유는 쓸 수 있어요.';
+function srvToSharedPlace(p: SrvSharedPlace, coupleId: number, readOnly: boolean): SharedPlace {
+  const me = useAuthStore.getState().member?.id ?? null;
+  return {
+    sharedId: p.sharedPlaceId as SharedPlaceId,
+    coupleId: coupleId as CoupleId,
+    // 최초 공유자(#111). 예전 데이터는 null
+    sharedByMe: p.sharedBy && me !== null ? p.sharedBy.memberId === me : null,
+    sharedAt: p.sharedAt,
+    readOnly,
+    place: {
+      // 공동 장소는 보관함 장소 id가 없어서 공동 장소 id를 넣는다(보관함 상세로 가지 않는다).
+      id: p.sharedPlaceId as unknown as PlaceId,
+      name: p.name,
+      address: p.roadAddress || p.address || null,
+      jibunAddress: p.address || null,
+      coords: { latitude: p.lat, longitude: p.lng },
+      sourceUrl: p.placeUrl,
+      sharedPlaceId: p.sharedPlaceId as SharedPlaceId,
+      providerPlaceId: p.providerPlaceId,
+      tags: p.tags ?? [],
+      category: p.category,
+      favorite: false,
+      createdAt: p.sharedAt,
+    },
+  };
+}
 
 const STATUS: Record<SrvCoupleStatus, CoupleStatusModel> = { CONNECTED: 'ACTIVE', GRACE: 'GRACE', ENDED: 'CLOSED' };
 
@@ -27,10 +69,12 @@ function srvToCouple(c: SrvCouple): Couple {
 }
 
 function srvToSharedCourse(res: SrvSharedCourse): SharedCourse {
+  const me = useAuthStore.getState().member?.id ?? null;
   return {
     sharedId: res.sharedCourseId as SharedCourseId,
     coupleId: res.coupleId as CoupleId,
-    sharedByMe: null,
+    // 최초 공유자(#109). 목록에는 없어서 상세에서만 채운다.
+    sharedByMe: res.sharedBy && me !== null ? res.sharedBy.memberId === me : null,
     sharedAt: res.createdAt,
     readOnly: res.readOnly,
     // 공동 코스에는 개인 코스 ID가 없어서 공유 ID를 그대로 쓴다(메모는 SHARED_COURSE로 단다).
@@ -129,7 +173,51 @@ export const srvShared = {
     await apiRequest<void>(`/shared-courses/${id}`, { method: 'DELETE' });
   },
 
-  placeUnsupported(): never {
-    throw new UnsupportedError(PLACE_SHARE_PENDING);
+  async places(cursor: PageParam, size = 20): Promise<SharedPage<SharedPlace>> {
+    const res = await apiRequest<SrvSharedPlaceList>('/couples/me/places', { query: { cursor, size } });
+    return {
+      items: res.items.map((p) => srvToSharedPlace(p, res.coupleId, res.readOnly)),
+      hasNext: res.hasNext,
+      next: res.nextCursor,
+      readOnly: res.readOnly,
+      status: STATUS[res.relationshipStatus] ?? 'ACTIVE',
+      graceExpiresAt: res.graceEndsAt,
+    };
+  },
+
+  /** 이미 공유한 장소면 서버가 같은 항목을 200으로 돌려준다. */
+  async sharePlace(placeId: PlaceId): Promise<SharedPlace> {
+    const p = await apiRequest<SrvSharedPlace>(`/saved-places/${placeId}/share`, { method: 'POST' });
+    const page = await srvShared.places(null, 1).catch(() => null);
+    return srvToSharedPlace(p, page?.items[0]?.coupleId ?? 0, page?.readOnly ?? false);
+  },
+
+  /** 단건 조회 API가 없어서 목록에서 찾는다(최대 500개). */
+  async place(id: SharedPlaceId): Promise<SharedPlace> {
+    let cursor: PageParam = null;
+    for (let i = 0; i < 5; i += 1) {
+      const page = await srvShared.places(cursor, 100);
+      const found = page.items.find((s) => s.sharedId === id);
+      if (found) return found;
+      if (!page.hasNext) break;
+      cursor = page.next;
+    }
+    throw new Error('공동 보관함에서 이 장소를 찾지 못했어요.');
+  },
+
+  /** 보관함 장소가 공동 보관함에 있는지(카카오 장소 id로 맞춘다). 커플이 아니면 null. */
+  async sharedIdOf(providerPlaceId: string | null): Promise<SharedPlaceId | null> {
+    if (!providerPlaceId) return null;
+    try {
+      const page = await srvShared.places(null, 100);
+      return page.items.find((s) => s.place.providerPlaceId === providerPlaceId)?.sharedId ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  /** 공동 보관함에서만 뺀다. 각자 보관함은 그대로고, 공동 메모·첨언은 같이 지워진다(#114). */
+  async unsharePlace(id: SharedPlaceId): Promise<void> {
+    await apiRequest<void>(`/couples/me/places/${id}`, { method: 'DELETE' });
   },
 };

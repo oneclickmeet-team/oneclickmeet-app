@@ -1,9 +1,9 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CandidateSearchParams, PlaceInput, PlaceListParams } from '@/types/api';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { PlaceId } from '@/types/ids';
-import type { PageParam } from '@/types/model';
+import type { Page, PageParam, Place } from '@/types/model';
 
 import { placeApi } from '../api/placeApi';
 
@@ -80,6 +80,36 @@ export function useUpdatePlace(id: PlaceId) {
       // 공유 중이면 공동 보관함에도 반영된다(TRD 7.1).
       if (place.sharedPlaceId !== null) void queryClient.invalidateQueries({ queryKey: ['couples'] });
     },
+  });
+}
+
+/** 하트는 바로 바뀐 것처럼 보이게 하고, 실패하면 되돌린다. */
+export function useToggleFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, favorite }: { id: PlaceId; favorite: boolean }) => placeApi.setFavorite(id, favorite),
+    onMutate: ({ id, favorite }) => {
+      const prev = queryClient.getQueryData<Place>(placeKeys.detail(id));
+      if (prev) queryClient.setQueryData<Place>(placeKeys.detail(id), { ...prev, favorite });
+      // 보관함 목록도 바로 바꿔 둔다. 끝나면 다시 받아온다.
+      queryClient.setQueriesData<InfiniteData<Page<Place>>>({ queryKey: placeKeys.all }, (data) =>
+        data?.pages
+          ? {
+              ...data,
+              pages: data.pages.map((pg) => ({
+                ...pg,
+                items: pg.items.map((p) => (p.id === id ? { ...p, favorite } : p)),
+              })),
+            }
+          : data,
+      );
+      return { prev };
+    },
+    onError: (_e, { id }, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(placeKeys.detail(id), ctx.prev);
+    },
+    onSuccess: (place, { id }) => queryClient.setQueryData(placeKeys.detail(id), place),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: placeKeys.all }),
   });
 }
 

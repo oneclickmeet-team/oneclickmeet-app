@@ -24,7 +24,7 @@ function toSession(res: SrvLogin): Session {
   };
 }
 
-export const EMAIL_LOGIN_PENDING = '이메일 로그인은 서버에 아직 없어요(재원님 작업 예정). 지금은 mock 모드로 써 주세요.';
+export const EMAIL_LOGIN_PENDING = '이메일 로그인은 쓰지 않아요. 카카오로 로그인해 주세요(이메일은 mock 모드 전용).';
 
 export const srvMembers = {
   async emailLogin(): Promise<Session> {
@@ -36,6 +36,11 @@ export const srvMembers = {
     return toSession(
       await apiRequest<SrvLogin>('/auth/login/kakao', { method: 'POST', body: { accessToken: kakaoAccessToken }, auth: false }),
     );
+  },
+
+  /** 로컬 시연용: 카카오 없이 이름만으로 두 번째 회원을 만든다. 서버 local 프로필에만 있다. */
+  async demoLogin(name: string): Promise<Session> {
+    return toSession(await apiRequest<SrvLogin>('/auth/login/demo', { method: 'POST', body: { name }, auth: false }));
   },
 
   /** 개발용: 서버 팀이 발급한 접근 토큰으로 바로 로그인한다. */

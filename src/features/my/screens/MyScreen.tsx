@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { MiniButton } from '@/components/MiniButton';
 import { Screen } from '@/components/Screen';
@@ -12,6 +11,7 @@ import { useCurrentCouple } from '@/features/couple/hooks/useCouple';
 import { useAuthStore } from '@/stores/authStore';
 import { useIsMock } from '@/stores/settingsStore';
 import { colors, fontSize, radius, spacing } from '@/theme';
+import { josa } from '@/lib/josa';
 
 export function MyScreen() {
   const router = useRouter();
@@ -27,17 +27,23 @@ export function MyScreen() {
   const coupleText = !couple
     ? '아직 커플 연결 전이에요'
     : couple.status === 'ACTIVE'
-      ? `${couple.partner?.name ?? '상대'}와 연결됨`
+      ? `${josa(couple.partner?.name ?? '상대', '와')} 연결됨`
       : `연결 해제됨 · ${couple.graceDaysLeft ?? 0}일 뒤 종료`;
 
   return (
     <Screen>
       <Text style={styles.heading}>마이</Text>
 
-      <View style={styles.card}>
+      <View style={styles.profile}>
         {nameDraft === null ? (
           <View style={styles.nameRow}>
-            <Text style={styles.name}>{member?.displayName ?? '...'}</Text>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{(member?.displayName ?? '?').slice(0, 1)}</Text>
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.name}>{member?.displayName ?? '...'}</Text>
+              <Text style={styles.desc}>{coupleText}</Text>
+            </View>
             <MiniButton label="이름 바꾸기" onPress={() => setNameDraft(member?.displayName ?? '')} />
           </View>
         ) : (
@@ -69,30 +75,84 @@ export function MyScreen() {
             </View>
           </>
         )}
-        <Text style={styles.desc}>{coupleText}</Text>
-        <Button
-          title={couple ? '커플 연결 관리' : '커플 연결하기'}
-          variant="secondary"
-          onPress={() => router.push('/couple')}
-        />
       </View>
+
+      <Pressable style={styles.coupleCard} onPress={() => router.push('/couple')} accessibilityRole="button">
+        <Text style={styles.heart}>♡</Text>
+        <View style={styles.flex}>
+          <Text style={styles.coupleTitle}>{couple ? '커플 연결 관리' : '커플 연결하기'}</Text>
+          <Text style={styles.desc}>
+            {couple ? coupleText : '초대 코드로 연결하면 공동 보관함을 쓸 수 있어요'}
+          </Text>
+        </View>
+        <Text style={styles.chev}>›</Text>
+      </Pressable>
       <ErrorBanner error={me.error} />
 
-      <View style={styles.card}>
-        <Text style={styles.section}>설정</Text>
-        <Button title="알림" variant="secondary" onPress={() => router.push('/notifications')} />
-        <Button
-          title="개발자 설정 (서버 주소, mock)"
-          variant="secondary"
-          onPress={() => router.push('/dev-settings')}
+      <View>
+        <MenuRow label="알림" onPress={() => router.push('/notifications')} />
+        <MenuRow label="개발자 설정 (서버 주소, mock)" onPress={() => router.push('/dev-settings')} />
+        <MenuRow
+          label={logout.isPending ? '로그아웃 중…' : '로그아웃'}
+          danger
+          last
+          onPress={() => logout.mutate()}
         />
-        <Button title="로그아웃" variant="text" loading={logout.isPending} onPress={() => logout.mutate()} />
       </View>
     </Screen>
   );
 }
 
+function MenuRow({
+  label,
+  onPress,
+  danger,
+  last,
+}: {
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+  last?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.menu, !last && styles.menuLine, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={[styles.menuText, danger && { color: colors.primary }]}>{label}</Text>
+      {danger ? null : <Text style={styles.chevGray}>›</Text>}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1, gap: 2 },
+  profile: { gap: spacing.sm },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 22, fontWeight: '700', color: colors.textSub },
+  coupleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  heart: { fontSize: 22, color: colors.primary },
+  coupleTitle: { fontSize: fontSize.body, fontWeight: '700', color: colors.text },
+  chev: { fontSize: 22, color: colors.primary },
+  chevGray: { fontSize: 20, color: colors.textSub },
+  menu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.lg },
+  menuLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  menuText: { fontSize: fontSize.body, color: colors.text },
   heading: { fontSize: fontSize.heading, fontWeight: '800', color: colors.text },
   card: {
     backgroundColor: colors.surface,

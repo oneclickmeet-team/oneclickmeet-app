@@ -24,9 +24,14 @@ export function LoginScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
+      <View style={[styles.header, !useMock && styles.headerTall]}>
+        <View style={styles.icon}>
+          {/* 위치 핀 모양: 흰 고리 + 아래 꼭지 */}
+          <View style={styles.pin} />
+          <View style={styles.pinTip} />
+        </View>
         <Text style={styles.logo}>원클릭밋</Text>
-        <Text style={styles.sub}>저장한 장소로 데이트 코스를 한 번에</Text>
+        <Text style={styles.sub}>저장해둔 장소로 둘이 갈 코스를 짜요</Text>
       </View>
 
       {useMock ? (
@@ -73,6 +78,7 @@ export function LoginScreen() {
             <Text style={styles.kakaoText}>{kakao.isPending ? '로그인 중…' : '카카오로 시작하기'}</Text>
           </Pressable>
           {kakao.error && !(kakao.error instanceof KakaoCancelled) ? <ErrorBanner error={kakao.error} /> : null}
+          <Text style={styles.hint}>시작하면 이용약관과 개인정보처리방침에 동의하게 돼요</Text>
         </>
       )}
 
@@ -86,15 +92,38 @@ export function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { marginTop: spacing.xxl, marginBottom: spacing.lg, gap: spacing.xs },
-  logo: { fontSize: 32, fontWeight: '800', color: colors.primary },
-  sub: { fontSize: fontSize.body, color: colors.textSub },
+  header: { marginTop: spacing.xxl, marginBottom: spacing.lg, gap: spacing.sm, alignItems: 'center' },
+  headerTall: { marginTop: 140, marginBottom: 160 },
+  icon: {
+    width: 88,
+    height: 88,
+    borderRadius: 24,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  pin: { width: 34, height: 34, borderRadius: 17, borderWidth: 6, borderColor: colors.white, marginTop: 6 },
+  pinTip: {
+    width: 0,
+    height: 0,
+    marginTop: -4,
+    borderLeftWidth: 9,
+    borderRightWidth: 9,
+    borderTopWidth: 12,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: colors.white,
+  },
+  logo: { fontSize: 28, fontWeight: '800', color: colors.text },
+  sub: { fontSize: 14, color: colors.textSub },
   hint: { fontSize: fontSize.caption, color: colors.textSub, textAlign: 'center' },
   // 카카오 로그인 버튼 색은 카카오 디자인 가이드(#FEE500, 글자 #000 85%)를 따른다.
   kakao: {
-    backgroundColor: '#FEE500',
-    borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: colors.kakao,
+    borderRadius: 14,
+    minHeight: 52,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   kakaoText: { fontSize: fontSize.body, fontWeight: '700', color: 'rgba(0,0,0,0.85)' },

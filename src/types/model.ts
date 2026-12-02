@@ -47,6 +47,12 @@ export interface Place {
   providerPlaceId: string | null;
   /** 블로그 후기 기반 태그. 없으면 [] */
   tags: Tag[];
+  /** 카카오 카테고리 (예: "음식점 > 카페"). 썸네일·필터용, 없으면 undefined */
+  category?: string | null;
+  /** 지번 주소(동 이름 표시용). 실서버만 */
+  jibunAddress?: string | null;
+  /** 개인 하트 */
+  favorite: boolean;
   createdAt: string;
 }
 
@@ -90,6 +96,8 @@ export interface CourseStop {
   providerPlaceId?: string | null;
   /** 내 보관함 장소에서 왔으면 그 ID. 공동 코스에 장소를 더할 때 필요하다 */
   savedPlaceId?: number | null;
+  /** 실서버: 근처 검색에서 고른 장소의 원본. 공동 코스에 넣을 때 보관함에 먼저 저장하는 데 쓴다 */
+  candidate?: SrvCandidate | null;
 }
 
 export interface RecommendedCourseModel {
@@ -131,6 +139,8 @@ export interface Course {
   places: CoursePlace[];
   legMinutes: number[];
   amount: AmountSummaryModel;
+  /** 실서버 개인 코스: 공유 중인지(공유 ID는 안 알려 줌). mock은 undefined */
+  shared?: boolean;
   sharedCourseId: number | null;
   createdAt: string;
 }

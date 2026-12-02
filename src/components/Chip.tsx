@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 export function Chip({
   label,
@@ -25,14 +25,14 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 1,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  label: { fontSize: fontSize.caption, color: colors.text },
-  labelSelected: { color: colors.primary, fontWeight: '700' },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primary },
+  label: { fontSize: 13, color: colors.text },
+  labelSelected: { color: colors.white, fontWeight: '700' },
 });

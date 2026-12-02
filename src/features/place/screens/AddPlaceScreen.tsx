@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -17,14 +17,10 @@ import { parseSharedContent } from '@/features/share/lib/parseSharedContent';
 
 import { toPlaceInput } from '../api/placeApi';
 import { CandidateList } from '../components/CandidateList';
-import {
-  useCandidateSearch,
-  useCreatePlace,
-  useRecognizeLink,
-  useRegions,
-} from '../hooks/usePlaces';
+import { PhotoSearchBox } from '../components/PhotoSearchBox';
+import { useCandidateSearch, useCreatePlace, useRecognizeLink, useRegions } from '../hooks/usePlaces';
 
-// 직접 검색(P02), 링크 붙여넣기(P03), 직접 입력(P06) 세 가지 방법으로 장소를 추가한다.
+// 직접 검색(P02), 링크 붙여넣기(P03), 사진(P04), 직접 입력(P06)으로 장소를 추가한다.
 export function AddPlaceScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ query?: string; sourceUrl?: string }>();
@@ -34,6 +30,8 @@ export function AddPlaceScreen() {
   const [link, setLink] = useState('');
   const [linkCandidates, setLinkCandidates] = useState<Candidate[] | null>(null);
   const [manual, setManual] = useState(false);
+  // 링크·사진 찾기는 접어 두고, 고른 것만 펼친다.
+  const [open, setOpen] = useState<'link' | 'photo' | null>(params.sourceUrl ? 'link' : null);
   const isMock = useIsMock();
   const [manualName, setManualName] = useState(params.query ?? '');
   const [manualAddress, setManualAddress] = useState('');
@@ -107,80 +105,127 @@ export function AddPlaceScreen() {
           error={search.error}
           savingName={create.isPending ? create.variables?.name : null}
           onSave={save}
-          emptyText={isMock ? '검색 결과가 없어요. 아래에서 직접 입력할 수 있어요.' : '검색 결과가 없어요. 검색어를 바꿔 보세요.'}
+          emptyText={
+            isMock ? '검색 결과가 없어요. 아래에서 직접 입력할 수 있어요.' : '검색 결과가 없어요. 검색어를 바꿔 보세요.'
+          }
         />
       ) : null}
 
-      <View style={styles.box}>
-        <Text style={styles.boxTitle}>링크로 찾기</Text>
-        <TextField
-          label="링크 또는 공유 문구"
-          value={link}
-          onChangeText={setLink}
-          autoCapitalize="none"
-          multiline
-          placeholder="네이버지도 '공유 > 복사'한 문구를 통째로 붙여 넣으면 가장 잘 찾아요"
+      <View style={styles.modeRow}>
+        <ModeButton
+          label="🔗 링크로 찾기"
+          active={open === 'link'}
+          onPress={() => setOpen(open === 'link' ? null : 'link')}
         />
-        <Button
-          title="링크에서 장소 찾기"
-          variant="secondary"
-          disabled={!link.trim()}
-          loading={recognize.isPending}
-          onPress={findByLink}
+        <ModeButton
+          label="🖼 사진으로 찾기"
+          active={open === 'photo'}
+          onPress={() => setOpen(open === 'photo' ? null : 'photo')}
         />
-        <ErrorBanner error={recognize.error} />
-        {recognize.data && !recognize.data.found ? (
-          <Text style={styles.note}>
-            {recognize.data.message ?? '장소를 찾지 못했어요.'} 위에서 이름으로 검색해 주세요.
-          </Text>
-        ) : null}
-        {linkCandidates ? (
-          <CandidateList
-            candidates={linkCandidates}
-            savingName={create.isPending ? create.variables?.name : null}
-            onSave={save}
+      </View>
+
+      {open === 'link' ? (
+        <View style={styles.box}>
+          <TextField
+            label="링크 또는 공유 문구"
+            value={link}
+            onChangeText={setLink}
+            autoCapitalize="none"
+            multiline
+            placeholder="네이버지도 '공유 > 복사'한 문구를 통째로 붙여 넣으면 가장 잘 찾아요"
           />
-        ) : null}
+          <Button
+            title="링크에서 장소 찾기"
+            variant="secondary"
+            disabled={!link.trim()}
+            loading={recognize.isPending}
+            onPress={findByLink}
+          />
+          <ErrorBanner error={recognize.error} />
+          {recognize.data && !recognize.data.found ? (
+            <Text style={styles.note}>
+              {recognize.data.message ?? '장소를 찾지 못했어요.'} 위에서 이름으로 검색해 주세요.
+            </Text>
+          ) : null}
+          {linkCandidates ? (
+            <CandidateList
+              candidates={linkCandidates}
+              savingName={create.isPending ? create.variables?.name : null}
+              onSave={save}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* 사진 찾기는 접어도 진행 중인 인식이 끊기지 않게 숨기기만 한다. */}
+      <View style={open === 'photo' ? null : styles.hidden}>
+        <PhotoSearchBox
+          savingName={create.isPending ? create.variables?.name : null}
+          onSave={save}
+          onQuery={setQuery}
+        />
       </View>
 
       {/* 실서버는 카카오 장소(좌표·ID)만 저장할 수 있어서 직접 입력을 숨긴다. */}
       {isMock ? (
-      <View style={styles.box}>
-        <Text style={styles.boxTitle}>목록에 없나요?</Text>
-        {manual ? (
-          <>
-            <TextField label="장소 이름" value={manualName} onChangeText={setManualName} />
-            <TextField label="주소 (선택)" value={manualAddress} onChangeText={setManualAddress} />
-            <Text style={styles.note}>직접 입력한 장소는 위치 정보가 없어서 코스 추천 기준으로는 못 써요.</Text>
-            <Button
-              title="이대로 저장"
-              disabled={!manualName.trim()}
-              loading={create.isPending && create.variables?.name === manualName.trim()}
-              onPress={() =>
-                save({
-                  name: manualName.trim(),
-                  address: manualAddress.trim() || null,
-                  coords: null,
-                  sourceUrl: null,
-                  categoryLabel: null,
-                  openingHours: null,
-                  tags: [],
-                  server: null,
-                  matchType: null,
-                })
-              }
-            />
-          </>
-        ) : (
-          <Button title="직접 입력하기" variant="text" onPress={() => setManual(true)} />
-        )}
-      </View>
+        <View style={styles.box}>
+          <Text style={styles.boxTitle}>목록에 없나요?</Text>
+          {manual ? (
+            <>
+              <TextField label="장소 이름" value={manualName} onChangeText={setManualName} />
+              <TextField label="주소 (선택)" value={manualAddress} onChangeText={setManualAddress} />
+              <Text style={styles.note}>직접 입력한 장소는 위치 정보가 없어서 코스 추천 기준으로는 못 써요.</Text>
+              <Button
+                title="이대로 저장"
+                disabled={!manualName.trim()}
+                loading={create.isPending && create.variables?.name === manualName.trim()}
+                onPress={() =>
+                  save({
+                    name: manualName.trim(),
+                    address: manualAddress.trim() || null,
+                    coords: null,
+                    sourceUrl: null,
+                    categoryLabel: null,
+                    openingHours: null,
+                    tags: [],
+                    server: null,
+                    matchType: null,
+                  })
+                }
+              />
+            </>
+          ) : (
+            <Button title="직접 입력하기" variant="text" onPress={() => setManual(true)} />
+          )}
+        </View>
       ) : null}
     </Screen>
   );
 }
 
+function ModeButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.mode, active && styles.modeActive]}>
+      <Text style={[styles.modeText, active && styles.modeTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  modeRow: { flexDirection: 'row', gap: spacing.sm },
+  mode: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  modeActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  modeText: { fontSize: fontSize.body, fontWeight: '700', color: colors.text },
+  modeTextActive: { color: colors.primary },
+  hidden: { display: 'none' },
   section: { gap: spacing.sm },
   chips: { gap: spacing.sm, paddingVertical: spacing.xs },
   box: {

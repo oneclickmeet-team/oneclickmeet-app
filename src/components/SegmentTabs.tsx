@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 // "내 보관함 | 우리 보관함" 같은 두세 칸짜리 전환 탭
 export function SegmentTabs<T extends string>({
@@ -35,12 +35,13 @@ export function SegmentTabs<T extends string>({
 const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
-    backgroundColor: colors.border,
-    borderRadius: radius.md,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.line,
+    borderRadius: radius.pill,
     padding: 3,
   },
-  tab: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, alignItems: 'center' },
-  selected: { backgroundColor: colors.surface },
-  label: { fontSize: fontSize.body, color: colors.textSub },
-  labelSelected: { color: colors.text, fontWeight: '700' },
+  tab: { minWidth: 68, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, alignItems: 'center' },
+  selected: { backgroundColor: colors.primary },
+  label: { fontSize: 14, color: colors.textSub },
+  labelSelected: { color: colors.white, fontWeight: '700' },
 });

@@ -12,6 +12,7 @@ import type { Course } from '@/types/model';
 
 import { CourseView } from '../components/CourseView';
 import { useCourse, useDeleteCourse, useUpdateCourse } from '../hooks/useCourses';
+import { josa } from '@/lib/josa';
 
 export { amountText } from '../components/CourseView';
 
@@ -61,20 +62,25 @@ function PersonalCourse({ course }: { course: Course }) {
     ]);
 
   const shareBox =
-    course.sharedCourseId !== null && couple ? (
+    (course.sharedCourseId !== null || course.shared) && couple ? (
       <View style={styles.shareBox}>
-        <Text style={styles.shareText}>{couple.partner?.name ?? '상대'}와 공유 중이에요. 공동 코스에서 같이 편집할 수 있어요.</Text>
+        <Text style={styles.shareText}>{josa(couple.partner?.name ?? '상대', '와')} 공유 중이에요. 공동 코스에서 같이 편집할 수 있어요.</Text>
+        {/* 실서버는 공동 코스 ID를 안 줘서 코스 탭의 공동 목록으로 보낸다. */}
         <Button
           title="공동 코스로 보기"
           variant="secondary"
-          onPress={() => router.push(`/couples/${couple.id}/courses/${course.sharedCourseId}`)}
+          onPress={() =>
+            course.sharedCourseId !== null
+              ? router.push(`/couples/${couple.id}/courses/${course.sharedCourseId}`)
+              : router.push('/course')
+          }
         />
       </View>
     ) : couple?.status === 'ACTIVE' ? (
       <>
         <ErrorBanner error={share.error} />
         <Button
-          title={`${couple.partner?.name ?? '상대'}와 공유하기`}
+          title={`${josa(couple.partner?.name ?? '상대', '와')} 공유하기`}
           variant="secondary"
           loading={share.isPending}
           onPress={() => share.mutate({ coupleId: couple.id, courseId: course.id })}

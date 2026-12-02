@@ -275,6 +275,14 @@ export const mockPlaces = {
     return toPlaceResponse(place);
   },
 
+  async setFavorite(placeId: number, favorite: boolean): Promise<PlaceResponse> {
+    await delay(150);
+    const place = findOwned(placeId);
+    place.favorite = favorite;
+    saveDb();
+    return toPlaceResponse(place);
+  },
+
   // P09
   async remove(placeId: number): Promise<void> {
     await delay();

@@ -29,7 +29,9 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled 
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors.white : colors.primary} />
       ) : (
-        <Text style={[styles.label, variant !== 'primary' && styles.labelAlt]}>{title}</Text>
+        <Text style={[styles.label, variant === 'secondary' && styles.labelSecondary, variant === 'text' && styles.labelAlt]}>
+          {title}
+        </Text>
       )}
     </Pressable>
   );
@@ -37,8 +39,8 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled 
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 50,
-    borderRadius: radius.md,
+    minHeight: 52,
+    borderRadius: radius.md + 2,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
@@ -48,10 +50,11 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.border,
   },
   text: { backgroundColor: 'transparent', minHeight: 40 },
   disabled: { opacity: 0.5 },
   label: { color: colors.white, fontSize: fontSize.body, fontWeight: '700' },
+  labelSecondary: { color: colors.text },
   labelAlt: { color: colors.primary },
 });
