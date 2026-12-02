@@ -1,6 +1,7 @@
 // 실서버: 커플 연결과 공동 코스 (/couples/*, /couple-invitations, /couple-connections, /shared-courses)
 // 공동 장소는 공유(POST /saved-places/{id}/share)와 목록(/couples/me/places)만 있다. 단건 조회·공유 취소는 없다.
 import { apiRequest } from '@/lib/apiClient';
+import { ApiError } from '@/lib/problem';
 import { useAuthStore } from '@/stores/authStore';
 import type { CourseEditOperation } from '@/types/api';
 import type { CoupleId, CourseId, MemberId, PlaceId, SharedCourseId, SharedPlaceId } from '@/types/ids';
@@ -107,7 +108,24 @@ export const srvCouples = {
   },
 
   async accept(code: string): Promise<Couple> {
-    await apiRequest('/couple-connections', { method: 'POST', idempotent: true, body: { invitationCode: code } });
+    try {
+      await apiRequest('/couple-connections', { method: 'POST', idempotent: true, body: { invitationCode: code } });
+    } catch (e) {
+      // 서버는 '내 코드 입력'과 '이미 연결됨'을 같은 코드(COUPLE-0409-02)로 준다. 내 코드인지 확인해 문구를 나눈다.
+      if (e instanceof ApiError && e.code === 'COUPLE-0409-02') {
+        const mine = await apiRequest<{ invitation: SrvInvitation | null }>('/couple-invitations/me', {
+          query: { purpose: 'CONNECT' },
+        }).catch(() => null);
+        const own = mine?.invitation?.invitationCode === code;
+        throw new ApiError({
+          status: e.status,
+          code: e.code,
+          reason: own ? 'OWN_INVITATION' : 'ACTIVE_COUPLE_EXISTS',
+          serverMessage: e.serverMessage,
+        });
+      }
+      throw e;
+    }
     return currentOrThrow();
   },
 
